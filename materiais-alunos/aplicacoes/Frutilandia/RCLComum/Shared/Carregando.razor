@@ -1,0 +1,10 @@
+@* Enquanto se espera pela API: uma roda a girar e um texto.
+   Uso: @if (produtos is null) { <Carregando /> }  ou  <Carregando Texto="A carregar os produtos..." /> *@
+<div class="carregando" role="status">
+    <span class="carregando-roda" aria-hidden="true"></span>
+    <span>@Texto</span>
+</div>
+
+@code {
+    [Parameter] public string Texto { get; set; } = "A carregar...";
+}

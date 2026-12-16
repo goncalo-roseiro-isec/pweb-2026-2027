@@ -1,0 +1,18 @@
+@* O cartão de uma categoria, no carrossel de categorias da Home: a lupa no canto, o nome e a imagem.
+   É um componente "de apresentação": recebe a categoria e desenha-a. Não fala com a API.
+   Clicar leva a /produtos/{id}; a categoria "Todos" usa o id 0. *@
+<a class="cartao-categoria" href="produtos/@Categoria.Id">
+    <span class="cartao-categoria-lupa">
+        <Icone Nome="lupa" Tamanho="18" Titulo="Ver os produtos" />
+    </span>
+    <span class="cartao-categoria-nome">@Categoria.Nome</span>
+    <span class="cartao-categoria-imagem">
+        @* A categoria "Todos" (id 0) não existe na base de dados: não tem imagem, usa a da marca. *@
+        <ImagemProduto Imagem="Categoria.Imagem" Alt="@Categoria.Nome"
+                       PorOmissao="@(Categoria.Id == 0 ? Recursos.Marca.Banner : Recursos.SemImagem)" />
+    </span>
+</a>
+
+@code {
+    [Parameter, EditorRequired] public CategoriaDto Categoria { get; set; } = default!;
+}

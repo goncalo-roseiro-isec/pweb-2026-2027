@@ -1,0 +1,100 @@
+@* Os campos de uma morada, para pôr dentro de um <EditForm> (Registar, Perfil e, na aula C, o Checkout,
+   que tem duas: entrega e faturação). Escreve diretamente no MoradaDto que recebe.
+
+   A validação: o <DataAnnotationsValidator> do formulário, ao carregar em "Guardar", só valida as
+   propriedades do modelo principal (o RegistarDto), e não entra nos objetos lá dentro (a Morada).
+   Por isso este componente acrescenta as mensagens da morada ao formulário (ValidationMessageStore).
+   Quando o cliente corrige um campo, o próprio <DataAnnotationsValidator> volta a validá-lo. *@
+@using System.ComponentModel.DataAnnotations
+@implements IDisposable
+
+<div class="row g-2">
+    <div class="col-12">
+        <label class="form-label" for="@($"{Prefixo}-rua")">Rua e número</label>
+        <InputText id="@($"{Prefixo}-rua")" @bind-Value="Morada.Rua" class="form-control" autocomplete="street-address" />
+        <ValidationMessage For="() => Morada.Rua" class="text-danger" />
+    </div>
+    <div class="col-sm-6">
+        <label class="form-label" for="@($"{Prefixo}-localidade")">Localidade <span class="text-muted">(opcional)</span></label>
+        <InputText id="@($"{Prefixo}-localidade")" @bind-Value="Morada.Localidade" class="form-control" />
+        <ValidationMessage For="() => Morada.Localidade" class="text-danger" />
+    </div>
+    <div class="col-sm-6">
+        <label class="form-label" for="@($"{Prefixo}-cidade")">Cidade</label>
+        <InputText id="@($"{Prefixo}-cidade")" @bind-Value="Morada.Cidade" class="form-control" autocomplete="address-level2" />
+        <ValidationMessage For="() => Morada.Cidade" class="text-danger" />
+    </div>
+    <div class="col-sm-6">
+        <label class="form-label" for="@($"{Prefixo}-codigo")">Código postal</label>
+        <InputText id="@($"{Prefixo}-codigo")" @bind-Value="Morada.CodigoPostal" class="form-control" placeholder="3000-123" autocomplete="postal-code" />
+        <ValidationMessage For="() => Morada.CodigoPostal" class="text-danger" />
+    </div>
+    <div class="col-sm-6">
+        <label class="form-label" for="@($"{Prefixo}-pais")">País</label>
+        <InputText id="@($"{Prefixo}-pais")" @bind-Value="Morada.Pais" class="form-control" autocomplete="country-name" />
+        <ValidationMessage For="() => Morada.Pais" class="text-danger" />
+    </div>
+</div>
+
+@code {
+    // O formulário (EditForm) onde este componente está: passa em cascata, sem ser preciso escrevê-lo.
+    [CascadingParameter] private EditContext Formulario { get; set; } = default!;
+
+    [Parameter, EditorRequired] public MoradaDto Morada { get; set; } = default!;
+
+    // O início dos ids dos campos ("entrega-rua", "faturacao-rua"), para haver duas moradas na mesma página.
+    [Parameter] public string Prefixo { get; set; } = "morada";
+
+    // As mensagens de erro que este componente junta ao formulário.
+    private ValidationMessageStore? mensagens;
+    private EditContext? formularioLigado;
+
+    protected override void OnParametersSet()
+    {
+        // Liga-se ao formulário (só uma vez, ou outra vez se o formulário mudar).
+        if (formularioLigado != Formulario)
+        {
+            Desligar();
+            formularioLigado = Formulario;
+            mensagens = new ValidationMessageStore(Formulario);
+            Formulario.OnValidationRequested += AoValidar;
+            Formulario.OnFieldChanged += AoMudarCampo;
+        }
+    }
+
+    // O cliente carregou em submeter: valida a morada inteira e junta os erros aos do formulário.
+    // Se houver algum, o EditForm não chama o OnValidSubmit.
+    private void AoValidar(object? origem, ValidationRequestedEventArgs e)
+    {
+        mensagens!.Clear();
+        var resultados = new List<ValidationResult>();
+        Validator.TryValidateObject(Morada, new ValidationContext(Morada), resultados, validateAllProperties: true);
+
+        foreach (var resultado in resultados)
+            foreach (var campo in resultado.MemberNames)
+                mensagens.Add(new FieldIdentifier(Morada, campo), resultado.ErrorMessage ?? "");
+    }
+
+    // O cliente mudou um campo da morada: tira a mensagem antiga desse campo
+    // (o <DataAnnotationsValidator> valida-o outra vez e, se ainda estiver errado, mostra a sua).
+    private void AoMudarCampo(object? origem, FieldChangedEventArgs e)
+    {
+        if (e.FieldIdentifier.Model == Morada)
+            mensagens?.Clear(e.FieldIdentifier);
+    }
+
+    private void Desligar()
+    {
+        if (formularioLigado is not null)
+        {
+            formularioLigado.OnValidationRequested -= AoValidar;
+            formularioLigado.OnFieldChanged -= AoMudarCampo;
+            // Aula C: as mensagens desta morada saem com ela. No checkout, quando o cliente troca
+            // "outra morada" por "a morada da minha conta", este componente sai do formulário;
+            // sem isto, os erros da morada que desapareceu deixavam o formulário inválido para sempre.
+            mensagens?.Clear();
+        }
+    }
+
+    public void Dispose() => Desligar();
+}

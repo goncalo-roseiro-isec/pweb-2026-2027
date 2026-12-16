@@ -1,0 +1,15 @@
+@* Ficha 8 (aula C): uma morada em várias linhas, como num envelope.
+   Os campos vazios (a localidade é opcional) não aparecem. *@
+<address class="mb-0">
+    @Morada.Rua<br />
+    @if (!string.IsNullOrWhiteSpace(Morada.Localidade))
+    {
+        @Morada.Localidade<br />
+    }
+    @Morada.CodigoPostal @Morada.Cidade<br />
+    <span class="text-muted">@Morada.Pais</span>
+</address>
+
+@code {
+    [Parameter, EditorRequired] public MoradaDto Morada { get; set; } = new();
+}

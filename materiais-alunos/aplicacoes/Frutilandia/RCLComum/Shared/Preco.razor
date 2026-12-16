@@ -1,0 +1,17 @@
+@using System.Globalization
+@* O preço à portuguesa, com a unidade: "3,50 €/Kg".
+   Uso: <Preco Valor="produto.Preco" Unidade="@produto.ModoEntrega?.Nome" /> *@
+<span class="preco">@texto</span>
+
+@code {
+    [Parameter] public decimal Valor { get; set; }
+
+    // "Kg", "Lt", "Uni", ... (o nome do modo de entrega). Se for null, sai só "3,50 €".
+    [Parameter] public string? Unidade { get; set; }
+
+    // pt-PT: vírgula nas casas decimais, seja qual for a língua do computador ou do telemóvel.
+    private static readonly CultureInfo Portugues = CultureInfo.GetCultureInfo("pt-PT");
+
+    private string texto => Valor.ToString("0.00", Portugues) + " €"
+                            + (string.IsNullOrWhiteSpace(Unidade) ? "" : "/" + Unidade);
+}

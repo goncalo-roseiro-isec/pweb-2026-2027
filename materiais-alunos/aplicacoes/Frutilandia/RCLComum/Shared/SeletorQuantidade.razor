@@ -1,0 +1,27 @@
+@* "− 2 +": escolher uma quantidade inteira entre Minimo e Maximo.
+   Uso com @bind: <SeletorQuantidade @bind-Valor="quantidade" Maximo="stock" />
+   @bind-Valor funciona porque há um parâmetro Valor e um EventCallback ValorChanged. *@
+<div class="seletor" role="group" aria-label="Quantidade">
+    <button type="button" class="botao-redondo" title="Menos" disabled="@(Valor <= Minimo)" @onclick="() => MudarAsync(Valor - 1)">
+        <Icone Nome="menos" Titulo="Menos" />
+    </button>
+    <span class="seletor-valor">@Valor</span>
+    <button type="button" class="botao-redondo" title="Mais" disabled="@(Valor >= Maximo)" @onclick="() => MudarAsync(Valor + 1)">
+        <Icone Nome="mais" Titulo="Mais" />
+    </button>
+</div>
+
+@code {
+    [Parameter] public int Valor { get; set; } = 1;
+    [Parameter] public EventCallback<int> ValorChanged { get; set; }
+
+    [Parameter] public int Minimo { get; set; } = 1;
+    [Parameter] public int Maximo { get; set; } = 99;
+
+    private async Task MudarAsync(int novo)
+    {
+        // Math.Clamp: nunca abaixo do mínimo nem acima do máximo.
+        Valor = Math.Clamp(novo, Minimo, Maximo);
+        await ValorChanged.InvokeAsync(Valor);
+    }
+}

@@ -1,0 +1,56 @@
+@page "/favoritos"
+@* Os favoritos do cliente. A página não sabe onde estão guardados (dispositivo ou conta):
+   pede-os ao IFavoritosEstado, que vai buscar os dados atuais dos produtos à API. *@
+@implements IDisposable
+@* "Estado" e não "Favoritos": a página já se chama Favoritos (o nome do ficheiro). *@
+@inject IFavoritosEstado Estado
+
+<PageTitle>Favoritos · FrutiLândia</PageTitle>
+
+<Voltar />
+<h1>Favoritos</h1>
+
+@if (erro is not null)
+{
+    <div class="alert alert-danger" role="alert">@erro</div>
+}
+else if (produtos is null)
+{
+    <Carregando Texto="A carregar os favoritos..." />
+}
+else if (visiveis.Count == 0)
+{
+    <p>Ainda não tens favoritos. Toca no ♡ de um produto para o guardares aqui.</p>
+}
+else
+{
+    <div class="grelha">
+        @foreach (var produto in visiveis)
+        {
+            <CartaoProduto @key="produto.Id" Produto="produto" />
+        }
+    </div>
+}
+
+@code {
+    private List<ProdutoDto>? produtos;
+    private string? erro;
+
+    // Só os que ainda são favoritos: tirar o ♡ aqui faz o cartão desaparecer logo.
+    private List<ProdutoDto> visiveis => produtos?.Where(p => Estado.EFavorito(p.Id)).ToList() ?? [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        Estado.Mudou += Atualizar;
+
+        var resultado = await Estado.ObterProdutosAsync();
+        if (resultado.Sucesso)
+            produtos = resultado.Dados;
+        else
+            erro = resultado.Mensagem;
+    }
+
+    private void Atualizar() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Estado.Mudou -= Atualizar;
+}

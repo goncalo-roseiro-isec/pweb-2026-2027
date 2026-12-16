@@ -1,0 +1,35 @@
+/* O formulário à esquerda e o resumo à direita; no telemóvel, um por baixo do outro. */
+.checkout {
+    display: grid;
+    grid-template-columns: 1fr 20rem;
+    gap: 1.5rem;
+    align-items: start;
+}
+
+.checkout-resumo {
+    padding: 1rem;
+    border-radius: 0.75rem;
+    background-color: #fff;
+}
+
+.checkout-linha {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.25rem 0;
+}
+
+.checkout-total {
+    display: flex;
+    justify-content: space-between;
+    margin: 0.5rem 0;
+    padding-top: 0.5rem;
+    border-top: 2px solid var(--cor-primaria);
+    font-size: 1.1rem;
+}
+
+@media (max-width: 800px) {
+    .checkout {
+        grid-template-columns: 1fr;
+    }
+}

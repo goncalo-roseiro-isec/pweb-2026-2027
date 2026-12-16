@@ -13,6 +13,10 @@ Materiais da disciplina.
 - [Ficha 07](fichas/ficha-07/)
 - [Ficha 08](fichas/ficha-08/)
 
+## Aplicações
+
+- [FrutiLândia, Gestão de Loja e RESTfulAPI (versão final)](aplicacoes/): ler primeiro o [README](aplicacoes/README.md)
+
 ## Recursos
 
 - [Links úteis](recursos/links.md)

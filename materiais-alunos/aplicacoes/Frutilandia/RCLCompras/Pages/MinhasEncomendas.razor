@@ -1,0 +1,115 @@
+@page "/encomendas"
+@* Ficha 8 (aula C): as encomendas do cliente. Os filtros, a ordenação e a paginação são feitos
+   pela API (GET /api/encomendas?estado=...&ordem=...&pagina=...): a app só recebe a página que mostra.
+   Com 500 encomendas, chegam 5 de cada vez, e não as 500. *@
+@attribute [Authorize]
+@inject IEncomendasApi EncomendasApi
+
+<PageTitle>As minhas encomendas · FrutiLândia</PageTitle>
+
+<Voltar />
+
+<h1>As minhas encomendas</h1>
+
+@* Cada mudança num filtro volta à página 1 e pede outra vez à API (@bind:after). *@
+<div class="encomendas-filtros">
+    <div>
+        <label class="form-label" for="estado">Estado</label>
+        <select id="estado" class="form-select" @bind="filtro.Estado" @bind:after="FiltrarAsync">
+            <option value="">Todos</option>
+            @foreach (var (valor, nome) in FiltroEncomendas.Estados)
+            {
+                <option value="@valor">@nome</option>
+            }
+        </select>
+    </div>
+    <div>
+        <label class="form-label" for="de">Desde</label>
+        <input id="de" type="date" class="form-control" @bind="filtro.De" @bind:after="FiltrarAsync" />
+    </div>
+    <div>
+        <label class="form-label" for="ate">Até</label>
+        <input id="ate" type="date" class="form-control" @bind="filtro.Ate" @bind:after="FiltrarAsync" />
+    </div>
+    <div>
+        <label class="form-label" for="ordem">Ordenar</label>
+        <select id="ordem" class="form-select" @bind="filtro.Ordem" @bind:after="FiltrarAsync">
+            <option value="recentes">Mais recentes primeiro</option>
+            <option value="antigas">Mais antigas primeiro</option>
+            <option value="maior">Maior valor primeiro</option>
+            <option value="menor">Menor valor primeiro</option>
+        </select>
+    </div>
+</div>
+
+@if (erro is not null)
+{
+    <div class="alert alert-danger" role="alert">@erro</div>
+}
+else if (pagina is null)
+{
+    <Carregando Texto="A carregar as encomendas..." />
+}
+else if (pagina.Total == 0)
+{
+    <p>Não há encomendas com estes filtros.</p>
+}
+else
+{
+    <div class="encomendas-lista">
+        @foreach (var e in pagina.Itens)
+        {
+            <a class="encomendas-linha" href="encomendas/@e.Id">
+                <strong>@e.Numero</strong>
+                <span class="text-muted">@Formatos.Quando(e.Data)</span>
+                <EtiquetaEstado Estado="@e.Estado" Nome="@e.EstadoNome" />
+                <span>@e.Produtos produto(s)@(e.Incompleta ? " · faltou stock" : "")</span>
+                <strong class="text-end">@Formatos.Euros(e.Total)</strong>
+            </a>
+        }
+    </div>
+
+    @* A paginação: anterior, "página 2 de 5", seguinte, e quantas por página. *@
+    <div class="encomendas-paginas">
+        <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@(pagina.Pagina <= 1)"
+                @onclick="() => IrParaAsync(pagina.Pagina - 1)">‹ Anterior</button>
+        <span>Página @pagina.Pagina de @pagina.Paginas (@pagina.Total encomendas)</span>
+        <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@(pagina.Pagina >= pagina.Paginas)"
+                @onclick="() => IrParaAsync(pagina.Pagina + 1)">Seguinte ›</button>
+        <select class="form-select form-select-sm w-auto" @bind="filtro.PorPagina" @bind:after="FiltrarAsync">
+            <option value="5">5 por página</option>
+            <option value="10">10 por página</option>
+            <option value="20">20 por página</option>
+        </select>
+    </div>
+}
+
+@code {
+    private readonly FiltroEncomendas filtro = new();
+    private PaginaDto<EncomendaResumoDto>? pagina;
+    private string? erro;
+
+    protected override Task OnInitializedAsync() => CarregarAsync();
+
+    private Task FiltrarAsync()
+    {
+        filtro.Pagina = 1;
+        return CarregarAsync();
+    }
+
+    private Task IrParaAsync(int numero)
+    {
+        filtro.Pagina = numero;
+        return CarregarAsync();
+    }
+
+    private async Task CarregarAsync()
+    {
+        erro = null;
+        var resultado = await EncomendasApi.ListarAsync(filtro);
+        if (resultado.Sucesso)
+            pagina = resultado.Dados;
+        else
+            erro = resultado.Mensagem;
+    }
+}

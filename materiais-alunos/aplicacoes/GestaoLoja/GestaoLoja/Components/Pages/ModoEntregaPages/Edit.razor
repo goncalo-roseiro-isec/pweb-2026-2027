@@ -1,0 +1,129 @@
+﻿@page "/modoentregas/edit"
+@* Do framework: o [Authorize] e o EF Core (IDbContextFactory, Include, ...) *@
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.EntityFrameworkCore
+@* Nosso: as entidades (já estão no _Imports.razor; o scaffolding repete-as) *@
+@using GestaoLoja.Entities
+@* Quem pode abrir: Admin ou Gestor (editar; quadro de permissões, secção 3.0) *@
+@attribute [Authorize(Roles = "Admin,Gestor")]
+@* Serviços do framework, pedidos ao contentor de injeção de dependências *@
+@inject IDbContextFactory<GestaoLoja.Data.ApplicationDbContext> DbFactory
+@inject NavigationManager NavigationManager
+@* Serviços nossos, pedidos pela interface (pasta Interfaces) *@
+@inject IMensagensService Mensagens
+
+<PageTitle>Editar modo de disponibilização</PageTitle>
+
+<h1>Editar registo</h1>
+
+@* Erros desta página (por exemplo, nome repetido), a vermelho. *@
+<Aviso Erro="@erro" />
+
+<h4>Modo de Disponibilização</h4>
+<hr />
+@if (ModoEntrega is null)
+{
+    <p><em>A carregar...</em></p>
+}
+else
+{
+    <div class="row">
+        <div class="col-md-4">
+            <EditForm method="post" Model="ModoEntrega" OnValidSubmit="UpdateModoEntrega" FormName="edit" Enhance>
+                <DataAnnotationsValidator />
+                <ValidationSummary class="text-danger" role="alert" />
+                <input type="hidden" name="ModoEntrega.Id" value="@ModoEntrega.Id" />
+
+                <div class="mb-3">
+                    <label for="nome" class="form-label">Nome:</label>
+                    <InputText id="nome" @bind-Value="ModoEntrega.Nome" class="form-control" />
+                    <ValidationMessage For="() => ModoEntrega.Nome" class="text-danger" />
+                </div>
+                <div class="mb-3">
+                    <label for="detalhe" class="form-label">Detalhe:</label>
+                    <InputText id="detalhe" @bind-Value="ModoEntrega.Detalhe" class="form-control" />
+                    <ValidationMessage For="() => ModoEntrega.Detalhe" class="text-danger" />
+                </div>
+
+                <button type="submit" class="btn btn-primary" title="Gravar">
+                    <img src="/img/saveicon.png" style="height:30px" alt="Gravar" />
+                </button>
+                <a href="/modoentregas" class="btn btn-outline-secondary" title="Voltar à listagem">
+                    <img src="/img/backicon.png" style="height:30px" alt="Voltar" />
+                </a>
+            </EditForm>
+        </div>
+    </div>
+}
+
+@code {
+    // Erro da última tentativa de gravar, mostrado no <Aviso> do topo.
+    private string? erro;
+
+    // O ?id=... do endereço (por exemplo /modoentregas/edit?id=3).
+    [SupplyParameterFromQuery]
+    private int Id { get; set; }
+
+    [SupplyParameterFromForm]
+    private ModoEntrega? ModoEntrega { get; set; }
+
+    // Read: vai buscar à base de dados o registo com este Id.
+    protected override async Task OnInitializedAsync()
+    {
+        using var context = DbFactory.CreateDbContext();
+        ModoEntrega ??= await context.ModosEntrega.FirstOrDefaultAsync(m => m.Id == Id);
+
+        if (ModoEntrega is null)
+        {
+            NavigationManager.NavigateTo("notfound");
+        }
+    }
+
+    // Update: Attach + Modified diz ao EF que o objeto existe e mudou; SaveChangesAsync faz o UPDATE.
+    private async Task UpdateModoEntrega()
+    {
+        erro = null;
+        using var context = DbFactory.CreateDbContext();
+
+        // Nome repetido: avisa já, em vez de deixar a base de dados recusar (índice único).
+        if (await context.ModosEntrega.AnyAsync(x => x.Nome == ModoEntrega!.Nome && x.Id != ModoEntrega.Id))
+        {
+            erro = $"Já existe um modo de disponibilização com o nome \"{ModoEntrega!.Nome}\".";
+            return;
+        }
+
+        context.Attach(ModoEntrega!).State = EntityState.Modified;
+
+        try
+        {
+            await context.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Alguém apagou o registo entretanto?
+            if (!ModoEntregaExists(ModoEntrega!.Id))
+            {
+                NavigationManager.NavigateTo("notfound");
+            }
+            else
+            {
+                throw;
+            }
+        }
+        catch (DbUpdateException)
+        {
+            // A base de dados recusou (índice único ou restrição CHECK).
+            erro = "Não foi possível gravar: a base de dados recusou os dados.";
+            return;
+        }
+
+        Mensagens.Sucesso("Modo de disponibilização alterado.");
+        NavigationManager.NavigateTo("/modoentregas");
+    }
+
+    private bool ModoEntregaExists(int id)
+    {
+        using var context = DbFactory.CreateDbContext();
+        return context.ModosEntrega.Any(e => e.Id == id);
+    }
+}

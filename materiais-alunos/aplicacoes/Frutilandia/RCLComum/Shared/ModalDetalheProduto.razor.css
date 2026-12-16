@@ -1,0 +1,23 @@
+.detalhe {
+    display: grid;
+    grid-template-columns: 10rem 1fr;
+    gap: 1rem;
+}
+
+@media (max-width: 480px) {
+    .detalhe { grid-template-columns: 1fr; }
+}
+
+.detalhe-imagem {
+    height: 10rem;
+}
+
+.detalhe-dados {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.25rem 0.75rem;
+    margin: 0;
+}
+
+    .detalhe-dados dt { font-weight: 600; }
+    .detalhe-dados dd { margin: 0; }

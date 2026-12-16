@@ -1,0 +1,138 @@
+﻿@page "/Account/Login"
+
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.AspNetCore.Authentication
+@using Microsoft.AspNetCore.Identity
+@using GestaoLoja.Data
+
+@inject SignInManager<ApplicationUser> SignInManager
+@* Ficha 8: para ver o estado e os roles de quem tenta entrar. *@
+@inject UserManager<ApplicationUser> UserManager
+@inject ILogger<Login> Logger
+@inject NavigationManager NavigationManager
+@inject IdentityRedirectManager RedirectManager
+
+<PageTitle>Entrar · Gestão de Loja</PageTitle>
+
+@* Ficha 8: em português, num cartão centrado, sem a coluna "Use another service"
+   (não há login externo) e sem as ligações que precisavam de um serviço de email. *@
+<div class="row justify-content-center mt-4">
+    <div class="col-md-7 col-lg-5">
+        <div class="card shadow-sm">
+            <div class="card-body p-4">
+                <h1 class="h3 mb-1">Entrar</h1>
+                <p class="text-muted">Gestão de Loja · acesso reservado aos funcionários</p>
+
+                <StatusMessage Message="@errorMessage" />
+                <EditForm Model="Input" method="post" OnValidSubmit="LoginUser" FormName="login">
+                    <DataAnnotationsValidator />
+                    <div class="form-floating mb-3">
+                        <InputText id="email" @bind-Value="Input.Email" class="form-control" autocomplete="username" aria-required="true" placeholder="nome@exemplo.pt" />
+                        <label for="email">Email</label>
+                        <ValidationMessage For="() => Input.Email" class="text-danger" />
+                    </div>
+                    <div class="form-floating mb-3">
+                        <InputText id="password" type="password" @bind-Value="Input.Password" class="form-control" autocomplete="current-password" aria-required="true" placeholder="palavra-passe" />
+                        <label for="password">Palavra-passe</label>
+                        <ValidationMessage For="() => Input.Password" class="text-danger" />
+                    </div>
+                    <div class="form-check mb-3">
+                        <InputCheckbox id="lembrar" @bind-Value="Input.RememberMe" class="darker-border-checkbox form-check-input" />
+                        <label for="lembrar" class="form-check-label">Manter a sessão iniciada</label>
+                    </div>
+                    <button type="submit" class="w-100 btn btn-lg btn-primary">Entrar</button>
+                </EditForm>
+
+                <hr />
+                <p class="mb-0 text-center">
+                    Ainda não tem conta?
+                    <a href="@(NavigationManager.GetUriWithQueryParameters("Account/Register", new Dictionary<string, object?> { ["ReturnUrl"] = ReturnUrl }))">Criar conta de funcionário</a>
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private string? errorMessage;
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromForm]
+    private InputModel Input { get; set; } = new();
+
+    [SupplyParameterFromQuery]
+    private string? ReturnUrl { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (HttpMethods.IsGet(HttpContext.Request.Method))
+        {
+            // Clear the existing external cookie to ensure a clean login process
+            await HttpContext.SignOutAsync(IdentityConstants.ExternalScheme);
+        }
+    }
+
+    public async Task LoginUser()
+    {
+        // Ficha 8: só entram funcionários (Admin ou Gestor) com a conta aprovada (Activo).
+        // As duas verificações só se fazem com a palavra-passe CERTA: assim, quem não a sabe
+        // não fica a saber se o email existe, nem em que estado está a conta.
+        var utilizador = await UserManager.FindByEmailAsync(Input.Email);
+        if (utilizador is not null && await UserManager.CheckPasswordAsync(utilizador, Input.Password))
+        {
+            var eFuncionario = await UserManager.IsInRoleAsync(utilizador, "Admin")
+                            || await UserManager.IsInRoleAsync(utilizador, "Gestor");
+            if (!eFuncionario)
+            {
+                // "Erro" no início: o StatusMessage mostra a mensagem a vermelho.
+                errorMessage = "Erro: a Gestão de Loja é só para os funcionários. Os clientes compram na FrutiLândia.";
+                return;
+            }
+
+            if (utilizador.Estado != EstadoUtilizador.Activo)
+            {
+                errorMessage = "Erro: a sua conta ainda não foi aprovada pelo administrador.";
+                return;
+            }
+        }
+
+        // This doesn't count login failures towards account lockout
+        // To enable password failures to trigger account lockout, set lockoutOnFailure: true
+        var result = await SignInManager.PasswordSignInAsync(Input.Email, Input.Password, Input.RememberMe, lockoutOnFailure: false);
+        if (result.Succeeded)
+        {
+            Logger.LogInformation("User logged in.");
+            RedirectManager.RedirectTo(ReturnUrl);
+        }
+        else if (result.RequiresTwoFactor)
+        {
+            RedirectManager.RedirectTo(
+                "Account/LoginWith2fa",
+                new() { ["returnUrl"] = ReturnUrl, ["rememberMe"] = Input.RememberMe });
+        }
+        else if (result.IsLockedOut)
+        {
+            Logger.LogWarning("User account locked out.");
+            RedirectManager.RedirectTo("Account/Lockout");
+        }
+        else
+        {
+            errorMessage = "Erro: email ou palavra-passe errados.";
+        }
+    }
+
+    private sealed class InputModel
+    {
+        [Required(ErrorMessage = "Escreva o email.")]
+        [EmailAddress(ErrorMessage = "O email não é válido.")]
+        public string Email { get; set; } = "";
+
+        [Required(ErrorMessage = "Escreva a palavra-passe.")]
+        [DataType(DataType.Password)]
+        public string Password { get; set; } = "";
+
+        public bool RememberMe { get; set; }
+    }
+}

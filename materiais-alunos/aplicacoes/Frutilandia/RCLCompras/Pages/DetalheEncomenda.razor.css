@@ -1,0 +1,158 @@
+.encomenda-acoes {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+}
+
+.encomenda-linhas {
+    background-color: #fff;
+}
+
+/* Os três cartões: entrega, faturação, pagamento e envio. auto-fit: tantas colunas quantas couberem. */
+.encomenda-cartoes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.75rem;
+}
+
+.encomenda-cartao {
+    padding: 1rem 1.25rem;
+    border-top: 4px solid var(--cor-primaria);
+    border-radius: 0.75rem;
+    background-color: #fff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.encomenda-cartao h2 {
+    margin: 0 0 0.6rem;
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--cor-primaria-escura);
+}
+
+/* "Telemóvel 912 345 678": a etiqueta à esquerda, em cinzento. */
+.encomenda-dado {
+    margin: 0.75rem 0 0;
+    padding-top: 0.6rem;
+    border-top: 1px solid #eee7d6;
+}
+
+.encomenda-dado span {
+    display: inline-block;
+    min-width: 5.5rem;
+    font-size: 0.85rem;
+    color: #6c757d;
+}
+
+/* Os passos do pagamento e do envio: uma bola cinzenta, verde quando já aconteceu. */
+.encomenda-passo {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    padding-left: 1.5rem;
+}
+
+.encomenda-passo + .encomenda-passo {
+    margin-top: 0.75rem;
+}
+
+.encomenda-passo::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0.3rem;
+    width: 0.8rem;
+    height: 0.8rem;
+    border: 2px solid #adb5bd;
+    border-radius: 50%;
+    background-color: #fff;
+}
+
+.encomenda-passo.feito::before {
+    border-color: var(--cor-sucesso);
+    background-color: var(--cor-sucesso);
+}
+
+.encomenda-passo code {
+    font-size: 0.8rem;
+    color: var(--cor-primaria-escura);
+}
+
+/* O histórico: uma linha vertical, com uma bola e um cartão por acontecimento. */
+.encomenda-historico {
+    margin: 0 0 1rem 0.5rem;
+    padding: 0;
+    border-left: 2px solid #e6dcc3;
+    list-style: none;
+}
+
+.encomenda-historico li {
+    position: relative;
+    margin: 0 0 0.75rem 1.25rem;
+    padding: 0.6rem 0.9rem;
+    border-radius: 0.6rem;
+    background-color: #fff;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+.encomenda-historico li::before {
+    content: "";
+    position: absolute;
+    left: calc(-1.25rem - 0.45rem - 3px);
+    top: 0.9rem;
+    width: 0.9rem;
+    height: 0.9rem;
+    border: 2px solid var(--cor-fundo);
+    border-radius: 50%;
+    background-color: var(--cor-primaria);
+}
+
+.encomenda-historico li.historico-loja::before {
+    background-color: var(--cor-aviso);
+}
+
+.encomenda-historico-topo {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin-bottom: 0.15rem;
+    font-size: 0.85rem;
+    color: #6c757d;
+}
+
+.encomenda-quem {
+    padding: 0.05rem 0.55rem;
+    border-radius: 1rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    background-color: rgba(10, 163, 194, 0.12);
+    color: var(--cor-primaria-escura);
+}
+
+.historico-loja .encomenda-quem {
+    background-color: rgba(199, 119, 0, 0.14);
+    color: #8a5200;
+}
+
+/* O loader: uma camada semitransparente por cima de tudo, com uma caixa ao centro. */
+.pagamento-loader {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: rgba(0, 0, 0, 0.45);
+}
+
+.pagamento-caixa {
+    padding: 2rem 2.5rem;
+    border-radius: 1rem;
+    background-color: #fff;
+    text-align: center;
+}

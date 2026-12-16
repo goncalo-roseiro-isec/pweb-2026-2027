@@ -1,0 +1,13 @@
+@inherits LayoutComponentBase
+
+@* O layout da versão MAUI: o mesmo da Web, com as mesmas peças da RCLComum. *@
+<div class="loja">
+    <TopBar />
+
+    <main class="loja-conteudo">
+        @Body
+    </main>
+</div>
+
+@* As notificações (sucesso, erro, aviso), por cima de tudo, no canto do ecrã. *@
+<Notificacoes />

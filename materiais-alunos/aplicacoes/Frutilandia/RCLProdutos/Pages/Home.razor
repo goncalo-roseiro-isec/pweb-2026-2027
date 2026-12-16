@@ -1,0 +1,86 @@
+@page "/"
+@* A Home das figuras do enunciado: carrossel de categorias, carrossel de produtos, a sugestão.
+   Está na RCLProdutos, por isso é a MESMA página na Web e no MAUI.
+   Só a página fala com a API (pelas interfaces); os componentes só recebem dados. *@
+@inject ICategoriasApi CategoriasApi
+@inject IProdutosApi ProdutosApi
+
+<PageTitle>FrutiLândia</PageTitle>
+
+@if (erro is not null)
+{
+    <div class="alert alert-danger d-flex align-items-center gap-3" role="alert">
+        <span class="flex-grow-1">@erro</span>
+        <button class="btn btn-outline-danger" @onclick="CarregarAsync">Tentar outra vez</button>
+    </div>
+}
+else if (categorias is null || produtos is null)
+{
+    <Carregando Texto="A abrir a loja..." />
+}
+else
+{
+    <Carrossel Itens="categorias">
+        <ItemTemplate Context="categoria">
+            <CartaoCategoria Categoria="categoria" />
+        </ItemTemplate>
+    </Carrossel>
+
+    <Carrossel Itens="produtos" MostrarIndicadores="true">
+        <ItemTemplate Context="produto">
+            <CartaoProduto Produto="produto" />
+        </ItemTemplate>
+        <Vazio>
+            <p>A loja ainda não tem produtos. Volta mais tarde.</p>
+        </Vazio>
+    </Carrossel>
+
+    @if (sugestao is not null)
+    {
+        <Sugestao Produto="sugestao" />
+    }
+}
+
+@code {
+    private List<CategoriaDto>? categorias;
+    private List<ProdutoDto>? produtos;
+    private ProdutoDto? sugestao;
+    private string? erro;
+
+    protected override Task OnInitializedAsync() => CarregarAsync();
+
+    private async Task CarregarAsync()
+    {
+        erro = null;
+        categorias = null;
+        produtos = null;
+
+        // Os dois pedidos ao mesmo tempo: arrancam os dois, e só depois se espera pelos dois.
+        // (Um a seguir ao outro demorava a soma dos dois tempos.)
+        var pedidoCategorias = CategoriasApi.ObterTodasAsync();
+        var pedidoProdutos = ProdutosApi.ObterTodosAsync();
+        await Task.WhenAll(pedidoCategorias, pedidoProdutos);
+
+        var rCategorias = pedidoCategorias.Result;
+        var rProdutos = pedidoProdutos.Result;
+
+        if (!rCategorias.Sucesso || !rProdutos.Sucesso)
+        {
+            // A mensagem já vem em português, do catálogo MensagensErro.
+            erro = rCategorias.Sucesso ? rProdutos.Mensagem : rCategorias.Mensagem;
+            return;
+        }
+
+        // "Todos" (id 0) primeiro, depois as categorias pela Ordem da Gestão de Loja.
+        categorias = [new CategoriaDto { Id = 0, Nome = "Todos" }, .. rCategorias.Dados!.OrderBy(c => c.Ordem)];
+        produtos = rProdutos.Dados!;
+
+        // A sugestão sai dos produtos que já temos (sem outro pedido):
+        // um disponível, de preferência mais vendido, senão em promoção.
+        sugestao = produtos
+            .Where(p => p.Disponivel)
+            .OrderByDescending(p => p.MaisVendido)
+            .ThenByDescending(p => p.Promocao)
+            .FirstOrDefault();
+    }
+}

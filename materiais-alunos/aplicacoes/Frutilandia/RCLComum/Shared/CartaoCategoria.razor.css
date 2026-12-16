@@ -1,0 +1,54 @@
+/* O cartão: branco, com uma faixa azul em cima (a cor da barra de topo).
+   Discreto: o destaque fica para as imagens. */
+.cartao-categoria {
+    position: relative;          /* a lupa fica presa ao canto do cartão */
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.6rem;
+    height: 100%;
+    padding: 0.75rem;
+    border-top: 5px solid var(--cor-primaria);
+    border-radius: 0.9rem;
+    background-color: #fff;
+    color: var(--cor-primaria-escura);
+    text-decoration: none;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+    transition: transform 0.15s, box-shadow 0.15s;
+}
+
+    .cartao-categoria:hover {
+        color: var(--cor-primaria-escura);
+        transform: translateY(-3px);     /* sobe um pouco ao passar o rato */
+        box-shadow: 0 6px 14px rgba(0, 0, 0, 0.15);
+    }
+
+/* A lupa no canto superior direito, num círculo azul muito claro. */
+.cartao-categoria-lupa {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    background-color: #e3f4f8;
+}
+
+/* O nome centrado, com espaço dos dois lados para não ficar por baixo da lupa. */
+.cartao-categoria-nome {
+    padding: 0 2.25rem;
+    font-weight: 700;
+    text-align: center;
+}
+
+/* A imagem num fundo creme claro. */
+.cartao-categoria-imagem {
+    width: 100%;
+    height: 6rem;
+    padding: 0.4rem;
+    border-radius: 0.6rem;
+    background-color: var(--cor-fundo-imagem);
+}

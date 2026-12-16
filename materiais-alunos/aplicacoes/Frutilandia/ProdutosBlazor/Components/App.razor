@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="pt">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <base href="/" />
+    @* O CSS vem todo da RCLComum (_content/RCLComum/...): a app não tem CSS próprio. *@
+    <link rel="stylesheet" href="_content/RCLComum/bootstrap/bootstrap.min.css" />
+    <link rel="stylesheet" href="_content/RCLComum/app.css" />
+    @* O CSS isolado dos componentes (TopBar.razor.css, ...), incluindo o das RCL. *@
+    <link rel="stylesheet" href="ProdutosBlazor.styles.css" />
+    @* O ícone do separador do browser: o logótipo da loja (RCLComum). *@
+    <link rel="icon" type="image/svg+xml" href="_content/RCLComum/images/marca/logotipo.svg" />
+
+    <HeadOutlet @rendermode="ModoDaPagina" />
+</head>
+
+<body>
+    <Routes @rendermode="ModoDaPagina" />
+    <script src="_framework/blazor.web.js"></script>
+</body>
+
+</html>
+
+@code {
+    // Interatividade no servidor, como na ficha 7, mas SEM prerender.
+    // Com prerender, cada página é desenhada duas vezes: uma no servidor, antes de haver
+    // ligação ao browser, e outra depois. Na primeira não se pode chamar JavaScript, e a
+    // aula A vai usar o localStorage do browser (favoritos e carrinho de quem não tem conta).
+    // Sem prerender, a página só é desenhada quando o browser já está ligado.
+    private static readonly IComponentRenderMode semPrerender = new InteractiveServerRenderMode(prerender: false);
+
+    // Ficha 8 (aula B): o pedido HTTP que está a ser respondido (aqui há sempre: o App.razor nunca é interativo).
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+
+    // Todas as páginas são interativas, menos a Entrar: essa tem de responder a um POST normal para
+    // poder criar o cookie (ver Conta/Entrar.razor). null quer dizer "sem interatividade".
+    // É o mesmo que a Gestão de Loja faz com as páginas /Account (App.razor de lá).
+    private IComponentRenderMode? ModoDaPagina =>
+        HttpContext.Request.Path.StartsWithSegments("/conta/entrar") ? null : semPrerender;
+}

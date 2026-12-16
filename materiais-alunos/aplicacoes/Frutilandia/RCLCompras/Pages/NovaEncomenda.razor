@@ -1,0 +1,176 @@
+@page "/encomendas/nova"
+@* Ficha 8 (aula C): finalizar a encomenda, com o carrinho inteiro.
+   O cliente escolhe a morada de entrega (a da conta ou outra), a de faturação (igual ou outra),
+   o NIF (o da conta já vem escrito; vazio é consumidor final) e o telemóvel.
+   Os preços do resumo são os de agora, só para o cliente ver: quem decide os preços e o stock
+   é a API, no momento em que recebe o pedido. *@
+@attribute [Authorize]
+@inject ICarrinhoEstado Carrinho
+@inject IContaApi ContaApi
+@inject IEncomendasApi EncomendasApi
+@inject INotificacoes Notificacoes
+@inject NavigationManager Navegacao
+
+<PageTitle>Finalizar encomenda · FrutiLândia</PageTitle>
+
+<Voltar Href="carrinho" Texto="Voltar ao carrinho" />
+
+<h1>Finalizar encomenda</h1>
+
+@if (erroCarregar is not null)
+{
+    <div class="alert alert-danger" role="alert">@erroCarregar</div>
+}
+else if (carrinho is null || conta is null)
+{
+    <Carregando Texto="A preparar a encomenda..." />
+}
+else if (carrinho.Itens.Count == 0)
+{
+    <p>O carrinho está vazio. <a href="">Ver os produtos</a></p>
+}
+else
+{
+    <div class="checkout">
+        <EditForm Model="dados" OnValidSubmit="EncomendarAsync">
+            @* Valida o NIF e o telemóvel (atributos do CriarEncomendaDto). As moradas validam-se
+               sozinhas: cada FormMorada junta as suas mensagens ao formulário (aula B). *@
+            <DataAnnotationsValidator />
+
+            @if (erro is not null)
+            {
+                <div class="alert alert-danger" role="alert">@erro</div>
+            }
+
+            <h2 class="h5">1. Entrega</h2>
+            @if (conta.Morada is not null)
+            {
+                <div class="form-check">
+                    <input class="form-check-input" type="radio" name="entrega" id="entrega-conta"
+                           checked="@usarMoradaConta" @onchange="() => usarMoradaConta = true" />
+                    <label class="form-check-label" for="entrega-conta">
+                        A morada da minha conta: @Formatos.Morada(conta.Morada)
+                    </label>
+                </div>
+                <div class="form-check mb-2">
+                    <input class="form-check-input" type="radio" name="entrega" id="entrega-outra"
+                           checked="@(!usarMoradaConta)" @onchange="() => usarMoradaConta = false" />
+                    <label class="form-check-label" for="entrega-outra">Outra morada</label>
+                </div>
+            }
+            @* Só aparece (e só valida) quando é precisa. *@
+            @if (!usarMoradaConta)
+            {
+                <FormMorada Morada="moradaEntrega" Prefixo="entrega" />
+            }
+
+            <h2 class="h5 mt-4">2. Faturação</h2>
+            <div class="form-check mb-2">
+                <input class="form-check-input" type="checkbox" id="faturacao-igual" @bind="faturacaoIgual" />
+                <label class="form-check-label" for="faturacao-igual">A morada de faturação é a mesma da entrega</label>
+            </div>
+            @if (!faturacaoIgual)
+            {
+                <FormMorada Morada="moradaFaturacao" Prefixo="faturacao" />
+            }
+
+            <div class="row g-2 mt-2">
+                <div class="col-sm-6">
+                    <label class="form-label" for="nif">NIF <span class="text-muted">(vazio: consumidor final)</span></label>
+                    <InputNumber id="nif" @bind-Value="dados.Nif" class="form-control" />
+                    <ValidationMessage For="() => dados.Nif" class="text-danger" />
+                </div>
+                <div class="col-sm-6">
+                    <label class="form-label" for="telemovel">Telemóvel para a entrega</label>
+                    <InputText id="telemovel" type="tel" @bind-Value="dados.Telemovel" class="form-control" />
+                    <ValidationMessage For="() => dados.Telemovel" class="text-danger" />
+                </div>
+            </div>
+
+            @* Desativado enquanto o pedido está a caminho: dois cliques não criam duas encomendas. *@
+            <button type="submit" class="btn btn-primary w-100 mt-4" disabled="@aEnviar">
+                @(aEnviar ? "A criar a encomenda..." : "Encomendar")
+            </button>
+        </EditForm>
+
+        <aside class="checkout-resumo">
+            <h2 class="h5">Resumo</h2>
+            @foreach (var item in carrinho.Itens)
+            {
+                <div class="checkout-linha">
+                    <span>@item.Quantidade × @item.Produto.Nome</span>
+                    <span>@Formatos.Euros(item.Subtotal)</span>
+                </div>
+            }
+            <div class="checkout-linha">
+                <span>Portes</span>
+                <span>grátis</span>
+            </div>
+            <div class="checkout-total">
+                <span>Total (IVA incluído)</span>
+                <strong>@Formatos.Euros(carrinho.Total)</strong>
+            </div>
+            <p class="small text-muted mb-0">O stock e os preços são confirmados pela loja quando carregas em Encomendar.</p>
+        </aside>
+    </div>
+}
+
+@code {
+    private CarrinhoDetalhe? carrinho;
+    private ContaDto? conta;
+    private string? erroCarregar;
+    private string? erro;
+    private bool aEnviar;
+
+    // O que vai para a API (o NIF e o telemóvel). As moradas só se juntam no fim, conforme as escolhas.
+    private readonly CriarEncomendaDto dados = new();
+    private readonly MoradaDto moradaEntrega = new();
+    private readonly MoradaDto moradaFaturacao = new();
+    private bool usarMoradaConta;
+    private bool faturacaoIgual = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // O carrinho (com os preços de agora) e a conta (morada, NIF e telemóvel, para sugerir).
+        var resultadoCarrinho = await Carrinho.ObterDetalheAsync();
+        var resultadoConta = await ContaApi.ObterAsync();
+        if (!resultadoCarrinho.Sucesso || !resultadoConta.Sucesso)
+        {
+            erroCarregar = resultadoCarrinho.Mensagem ?? resultadoConta.Mensagem;
+            return;
+        }
+
+        carrinho = resultadoCarrinho.Dados!;
+        conta = resultadoConta.Dados!;
+        foreach (var aviso in carrinho.Avisos)
+            Notificacoes.Aviso(aviso);
+
+        usarMoradaConta = conta.Morada is not null;
+        dados.Nif = conta.NIF;
+        dados.Telemovel = conta.Telemovel;
+    }
+
+    private async Task EncomendarAsync()
+    {
+        aEnviar = true;
+        erro = null;
+
+        // null quer dizer "a da conta" (entrega) e "igual à entrega" (faturação): quem decide é a API.
+        dados.MoradaEntrega = usarMoradaConta ? null : moradaEntrega;
+        dados.MoradaFaturacao = faturacaoIgual ? null : moradaFaturacao;
+        if (string.IsNullOrWhiteSpace(dados.Telemovel))
+            dados.Telemovel = null;
+
+        var resultado = await EncomendasApi.CriarAsync(dados);
+        if (!resultado.Sucesso)
+        {
+            erro = resultado.Mensagem;
+            aEnviar = false;
+            return;
+        }
+
+        // A API esvaziou o carrinho: a app volta a lê-lo (o contador da barra de topo passa a 0).
+        await Carrinho.ObterDetalheAsync();
+        Navegacao.NavigateTo($"encomendas/{resultado.Dados!.Id}?nova=true");
+    }
+}

@@ -1,0 +1,35 @@
+.produto {
+    display: grid;
+    grid-template-columns: minmax(12rem, 24rem) 1fr;
+    gap: 2rem;
+    padding: 1.5rem;
+    border-radius: 0.75rem;
+    background-color: #fff;
+}
+
+@media (max-width: 640px) {
+    .produto { grid-template-columns: 1fr; padding: 1rem; }
+}
+
+.produto-imagem {
+    height: 20rem;
+}
+
+.produto-preco {
+    font-size: 1.5rem;
+}
+
+.produto-dados {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.4rem 1rem;
+}
+
+    .produto-dados dt { font-weight: 600; }
+    .produto-dados dd { margin: 0; }
+
+.produto-botoes {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 1rem;
+}

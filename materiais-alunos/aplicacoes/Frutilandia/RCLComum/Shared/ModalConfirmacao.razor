@@ -1,0 +1,23 @@
+@* Uma pergunta de sim ou não, feita com o Modal.
+   Uso: <ModalConfirmacao Aberto="confirmar" Mensagem="Remover Anonas do carrinho?"
+                          AoConfirmar="RemoverAsync" AoCancelar="() => confirmar = false" /> *@
+@* Com uma secção com nome (Rodape), o conteúdo principal também tem de ter nome: ChildContent.
+   Nada pode ficar solto entre as duas, nem um comentário. *@
+<Modal Titulo="@Titulo" Aberto="Aberto" AoFechar="AoCancelar">
+    <ChildContent>
+        <p class="mb-0">@Mensagem</p>
+    </ChildContent>
+    <Rodape>
+        <button type="button" class="btn btn-secondary" @onclick="AoCancelar">Cancelar</button>
+        <button type="button" class="btn btn-danger" @onclick="AoConfirmar">@TextoConfirmar</button>
+    </Rodape>
+</Modal>
+
+@code {
+    [Parameter] public bool Aberto { get; set; }
+    [Parameter] public string Titulo { get; set; } = "Confirmar";
+    [Parameter] public string Mensagem { get; set; } = "";
+    [Parameter] public string TextoConfirmar { get; set; } = "Confirmar";
+    [Parameter] public EventCallback AoConfirmar { get; set; }
+    [Parameter] public EventCallback AoCancelar { get; set; }
+}

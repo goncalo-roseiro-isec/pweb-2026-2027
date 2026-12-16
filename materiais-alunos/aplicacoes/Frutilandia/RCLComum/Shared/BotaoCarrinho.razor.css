@@ -1,0 +1,5 @@
+.botao-carrinho.ativo {
+    background-color: var(--cor-primaria);
+    border-color: var(--cor-primaria);
+    color: #fff;
+}

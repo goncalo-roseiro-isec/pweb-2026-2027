@@ -1,0 +1,15 @@
+.adicionar {
+    display: grid;
+    grid-template-columns: 8rem 1fr;
+    gap: 1rem;
+    align-items: center;
+}
+
+.adicionar-imagem {
+    height: 8rem;
+}
+
+.adicionar-subtotal {
+    margin-top: 0.75rem;
+    font-weight: 700;
+}

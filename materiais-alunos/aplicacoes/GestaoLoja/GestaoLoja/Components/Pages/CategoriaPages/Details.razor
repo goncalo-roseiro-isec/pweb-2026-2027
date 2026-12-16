@@ -1,0 +1,66 @@
+﻿@page "/categoria/details"
+@* Do framework: o [Authorize] e o EF Core (IDbContextFactory, Include, ...) *@
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.EntityFrameworkCore
+@* Nosso: as entidades (já estão no _Imports.razor; o scaffolding repete-as) *@
+@using GestaoLoja.Entities
+@* Quem pode abrir: Admin ou Gestor (ver o detalhe; quadro de permissões, secção 3.0) *@
+@attribute [Authorize(Roles = "Admin,Gestor")]
+@* Serviços do framework, pedidos ao contentor de injeção de dependências *@
+@inject IDbContextFactory<GestaoLoja.Data.ApplicationDbContext> DbFactory
+@inject NavigationManager NavigationManager
+@* Serviços nossos, pedidos pela interface (pasta Interfaces) *@
+@inject IImagensService Imagens
+
+<PageTitle>Detalhes</PageTitle>
+
+<h1>Detalhes do registo</h1>
+
+<div>
+    <h4>Categoria</h4>
+    <hr />
+    @if (categoria is null)
+    {
+        <p><em>A carregar...</em></p>
+    }
+    else
+    {
+        <img src="@Imagens.Src(categoria.Imagem, categoria.UrlImagem)" class="img-thumbnail mb-3"
+             style="width:200px" alt="@categoria.Nome" />
+
+        <dl class="row">
+            <dt class="col-sm-2">Nome</dt>
+            <dd class="col-sm-10">@categoria.Nome</dd>
+            <dt class="col-sm-2">Ordem</dt>
+            <dd class="col-sm-10">@categoria.Ordem</dd>
+            <dt class="col-sm-2">Ficheiro</dt>
+            <dd class="col-sm-10">@categoria.UrlImagem</dd>
+        </dl>
+        <div>
+            <a href="@($"/categoria/edit?id={categoria.Id}")" title="Editar">
+                <img src="/img/editicon.png" style="height:30px" alt="Editar" />
+            </a> |
+            <a href="/categoria" class="btn btn-outline-secondary" title="Voltar à listagem">
+                <img src="/img/backicon.png" style="height:30px" alt="Voltar" />
+            </a>
+        </div>
+    }
+</div>
+
+@code {
+    private Categoria? categoria;
+
+    [SupplyParameterFromQuery]
+    private int Id { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        using var context = DbFactory.CreateDbContext();
+        categoria = await context.Categorias.FirstOrDefaultAsync(m => m.Id == Id);
+
+        if (categoria is null)
+        {
+            NavigationManager.NavigateTo("notfound");
+        }
+    }
+}

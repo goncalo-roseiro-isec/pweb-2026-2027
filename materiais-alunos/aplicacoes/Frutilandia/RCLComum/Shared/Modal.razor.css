@@ -1,0 +1,55 @@
+.modal-fundo {
+    position: fixed;
+    inset: 0;                       /* ocupa o ecrã todo */
+    z-index: 900;
+    background-color: rgba(0, 0, 0, 0.5);
+}
+
+.modal-caixa {
+    position: fixed;
+    z-index: 901;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    display: flex;
+    flex-direction: column;
+    width: min(32rem, calc(100vw - 2rem));
+    max-height: calc(100vh - 2rem);
+    border-radius: 0.75rem;
+    background-color: #fff;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+    outline: none;
+}
+
+.modal-topo {
+    display: flex;
+    align-items: center;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid #eee;
+}
+
+.modal-titulo {
+    flex: 1;
+    margin: 0;
+    font-size: 1.25rem;
+}
+
+.modal-fechar {
+    border: none;
+    background: none;
+    color: #666;
+    cursor: pointer;
+}
+
+.modal-corpo {
+    padding: 1rem;
+    overflow-y: auto;               /* conteúdo grande: desliza dentro da caixa */
+}
+
+.modal-rodape {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    padding: 0.75rem 1rem;
+    border-top: 1px solid #eee;
+}

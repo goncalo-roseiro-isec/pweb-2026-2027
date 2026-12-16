@@ -1,0 +1,143 @@
+/* O CSS global da FrutiLândia, partilhado pela Web e pelo MAUI.
+   Está na RCLComum e as apps carregam-no em _content/RCLComum/app.css. */
+
+/* ---------- Variáveis: as cores e as medidas, num só sítio ---------- */
+/* Mudar aqui muda na Web, no Windows e no Android ao mesmo tempo. */
+:root {
+    --cor-primaria: #0aa3c2;     /* azul ciano da barra de topo */
+    --cor-primaria-escura: #0b5566; /* texto azul escuro (nomes das categorias) */
+    --cor-fundo-imagem: #f4f1ea;  /* fundo das imagens nos cartões de categoria */
+    --cor-marca: #ffd21f;        /* amarelo do nome "FrutiLândia" */
+    --cor-fundo: #fbf5e6;        /* creme do fundo da loja */
+    --cor-texto: #2a2638;
+    --cor-sucesso: #2e8b3d;      /* notificações */
+    --cor-erro: #c62828;
+    --cor-aviso: #c77700;
+    --altura-topo: 4rem;
+    --letra: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+}
+
+/* ---------- Página ---------- */
+html, body {
+    margin: 0;
+    min-height: 100%;
+    font-family: var(--letra);
+    color: var(--cor-texto);
+    background-color: var(--cor-fundo);
+}
+
+/* O layout (MainLayout de cada app): a barra em cima, o conteúdo por baixo. */
+.loja {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+}
+
+.loja-conteudo {
+    flex: 1;                     /* ocupa a altura que sobra */
+    width: 100%;
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 1rem;
+}
+
+h1:focus {
+    outline: none;
+}
+
+/* ---------- Botões redondos com ícone (ⓘ, ♡, carrinho, − e +) ---------- */
+/* Global porque vários componentes os usam (BotaoInfo, SeletorQuantidade, ...). */
+.botao-redondo {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.4rem;
+    height: 2.4rem;
+    padding: 0;
+    border: 1px solid #ddd;
+    border-radius: 50%;
+    background-color: #fff;
+    color: var(--cor-texto);
+    cursor: pointer;
+}
+
+    .botao-redondo:hover:not(:disabled) {
+        background-color: #f3f3f3;
+    }
+
+    .botao-redondo:disabled {
+        opacity: 0.35;
+        cursor: default;
+    }
+
+/* ---------- Grelha de cartões (páginas de listagem) ---------- */
+/* auto-fill: cabem quantos couberem, cada um com pelo menos 14rem. */
+.grelha {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+    gap: 1rem;
+}
+
+@media (max-width: 640px) {
+    .grelha { grid-template-columns: repeat(2, 1fr); gap: 0.5rem; }
+}
+
+/* ---------- Formulários (do template) ---------- */
+.valid.modified:not([type=checkbox]) {
+    outline: 1px solid #26b050;
+}
+
+.invalid {
+    outline: 1px solid #e50000;
+}
+
+.validation-message {
+    color: #e50000;
+}
+
+/* ---------- Erros inesperados (do template, com o texto em português) ---------- */
+#blazor-error-ui {
+    background: lightyellow;
+    bottom: 0;
+    box-shadow: 0 -1px 2px rgba(0, 0, 0, 0.2);
+    display: none;
+    left: 0;
+    padding: 0.6rem 1.25rem 0.7rem 1.25rem;
+    position: fixed;
+    width: 100%;
+    z-index: 1000;
+}
+
+    #blazor-error-ui .dismiss {
+        cursor: pointer;
+        position: absolute;
+        right: 0.75rem;
+        top: 0.5rem;
+    }
+
+.blazor-error-boundary {
+    background: #b32121;
+    padding: 1rem;
+    color: white;
+}
+
+    .blazor-error-boundary::after {
+        content: "Ocorreu um erro.";
+    }
+
+/* ---------- iPhone: espaço da barra de estado (do template MAUI) ---------- */
+.status-bar-safe-area {
+    display: none;
+}
+
+@supports (-webkit-touch-callout: none) {
+    .status-bar-safe-area {
+        display: flex;
+        position: sticky;
+        top: 0;
+        height: env(safe-area-inset-top);
+        background-color: var(--cor-primaria);
+        width: 100%;
+        z-index: 1;
+    }
+}

@@ -1,0 +1,16 @@
+@* O estado de uma encomenda numa "etiqueta" colorida do Bootstrap (aula C).
+   bg-* em vez de text-bg-*: o Bootstrap do template do .NET 8 é o 5.1, que ainda não tem as classes text-bg-*.
+   Amarelo: à espera (do cliente ou da loja). Azul: a andar. Verde: acabou bem. Cinzento: cancelada. *@
+<span class="badge @Cor">@EstadoEncomenda.Nome(Estado)</span>
+
+@code {
+    [Parameter, EditorRequired] public string Estado { get; set; } = "";
+
+    private string Cor => Estado switch
+    {
+        EstadoEncomenda.AguardaPagamento or EstadoEncomenda.AguardaConfirmacao => "bg-warning text-dark",
+        EstadoEncomenda.Paga or EstadoEncomenda.EmPreparacao or EstadoEncomenda.Enviada => "bg-primary",
+        EstadoEncomenda.Entregue => "bg-success",
+        _ => "bg-secondary"
+    };
+}

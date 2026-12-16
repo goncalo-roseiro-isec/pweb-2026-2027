@@ -1,0 +1,81 @@
+@page "/conta/entrar"
+@* Entrar, na versão MAUI (B.7). Ao contrário da Web, esta página É interativa: no MAUI não há
+   cookies nem servidor do frontend. O clique chama a SessaoMaui, que pede os tokens à API
+   e os guarda no SecureStorage. A moldura (CartaoConta) é a mesma da Web. *@
+@using ProdutosMAUI.Sessao
+@inject SessaoMaui Sessao
+@inject NavigationManager Navegacao
+@inject INotificacoes Notificacoes
+
+<PageTitle>Entrar · FrutiLândia</PageTitle>
+
+<CartaoConta Titulo="Entrar" Subtitulo="Com a tua conta, os favoritos e o carrinho acompanham-te em todos os dispositivos.">
+    <EditForm Model="dados" OnValidSubmit="EntrarAsync">
+        <DataAnnotationsValidator />
+
+        @if (erro is not null)
+        {
+            <div class="alert alert-danger" role="alert">@erro</div>
+        }
+        else if (Conta == "criada")
+        {
+            @* Vem da página Registar (?conta=criada). *@
+            <div class="alert alert-success" role="status">Conta criada. Já podes entrar.</div>
+        }
+
+        <div class="mb-3">
+            <label for="email" class="form-label">Email</label>
+            <InputText id="email" @bind-Value="dados.Email" class="form-control" autocomplete="username" />
+            <ValidationMessage For="() => dados.Email" class="text-danger" />
+        </div>
+
+        <div class="mb-3">
+            <label for="password" class="form-label">Palavra-passe</label>
+            <InputText id="password" type="password" @bind-Value="dados.Password" class="form-control" autocomplete="current-password" />
+            <ValidationMessage For="() => dados.Password" class="text-danger" />
+        </div>
+
+        @* Desligado enquanto se espera pela API: dois toques seguidos não fazem dois pedidos. *@
+        <button type="submit" class="btn btn-primary w-100" disabled="@aEnviar">
+            @(aEnviar ? "A entrar..." : "Entrar")
+        </button>
+    </EditForm>
+
+    <p class="mt-3 mb-0 text-center">Ainda não tens conta? <a href="conta/registar">Regista-te</a></p>
+</CartaoConta>
+
+@code {
+    // Para onde voltar depois de entrar (por exemplo, ?voltar=conta/perfil).
+    [SupplyParameterFromQuery(Name = "voltar")] public string? Voltar { get; set; }
+
+    // "criada" quando se chega aqui depois de criar a conta (página Registar).
+    [SupplyParameterFromQuery(Name = "conta")] public string? Conta { get; set; }
+
+    private readonly EntrarDto dados = new();
+    private string? erro;
+    private bool aEnviar;
+
+    private async Task EntrarAsync()
+    {
+        aEnviar = true;
+        erro = null;
+
+        var resultado = await Sessao.EntrarAsync(dados);
+        aEnviar = false;
+
+        if (!resultado.Sucesso)
+        {
+            erro = resultado.Mensagem;
+            return;
+        }
+
+        Notificacoes.Sucesso("Sessão iniciada.");
+        Navegacao.NavigateTo(DestinoSeguro());
+    }
+
+    // Só endereços desta loja (a mesma regra da Web).
+    private string DestinoSeguro() =>
+        string.IsNullOrEmpty(Voltar) || Voltar.Contains(':') || Voltar.StartsWith("//")
+            ? ""
+            : Voltar.TrimStart('/');
+}

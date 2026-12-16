@@ -1,0 +1,40 @@
+@* O coração de um produto: ♡ (não é favorito) ou ♥ (é). Clicar troca.
+   Componente "com comportamento": pede o IFavoritosEstado e ouve o evento Mudou,
+   para se atualizar sozinho quando o mesmo produto muda noutro sítio do ecrã
+   (por exemplo, no carrossel e na sugestão ao mesmo tempo). *@
+@implements IDisposable
+@inject IFavoritosEstado Favoritos
+@inject INotificacoes Notificacoes
+
+<button type="button" class="botao-redondo botao-favorito @(eFavorito ? "ativo" : "")"
+        title="@(eFavorito ? "Tirar dos favoritos" : "Juntar aos favoritos")" @onclick="AlternarAsync">
+    <Icone Nome="@(eFavorito ? "coracao-cheio" : "coracao")" Titulo="Favorito" />
+</button>
+
+@code {
+    [Parameter, EditorRequired] public ProdutoDto Produto { get; set; } = default!;
+
+    private bool eFavorito => Favoritos.EFavorito(Produto.Id);
+
+    protected override async Task OnInitializedAsync()
+    {
+        Favoritos.Mudou += Atualizar;
+        await Favoritos.CarregarAsync();
+    }
+
+    private async Task AlternarAsync()
+    {
+        // Aula B: o estado devolve um ResultadoApi (na conta, o pedido à API pode falhar).
+        var resultado = await Favoritos.AlternarAsync(Produto.Id);
+        if (!resultado.Sucesso)
+            Notificacoes.Erro(resultado.Mensagem!);
+        else if (resultado.Dados)
+            Notificacoes.Sucesso($"{Produto.Nome} juntou-se aos favoritos.");
+        else
+            Notificacoes.Info($"{Produto.Nome} saiu dos favoritos.");
+    }
+
+    private void Atualizar() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Favoritos.Mudou -= Atualizar;
+}

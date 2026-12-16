@@ -1,0 +1,18 @@
+/* Um botão pequeno e arredondado, em vez de uma ligação sublinhada. */
+.voltar {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    margin-bottom: 1rem;
+    padding: 0.3rem 0.9rem 0.3rem 0.5rem;
+    border-radius: 2rem;
+    background-color: #fff;
+    color: var(--cor-texto);
+    font-size: 0.95rem;
+    text-decoration: none;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+}
+
+    .voltar:hover {
+        color: var(--cor-primaria);
+    }

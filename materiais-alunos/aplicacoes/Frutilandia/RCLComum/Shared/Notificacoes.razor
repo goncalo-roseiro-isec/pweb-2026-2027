@@ -1,0 +1,40 @@
+@* As notificações, no canto do ecrã. Fica no MainLayout das duas apps, uma vez só.
+   Não decide nada: mostra o que estiver no serviço INotificacoes, e desenha-se outra vez
+   sempre que o serviço avisa que a lista mudou (evento Mudou). *@
+@implements IDisposable
+@inject INotificacoes Servico
+
+<div class="notificacoes" aria-live="polite">
+    @* ToList(): uma cópia da lista, porque uma notificação pode sair enquanto se desenha. *@
+    @foreach (var n in Servico.Ativas.ToList())
+    {
+        <div @key="n.Id" class="notificacao notificacao-@n.Tipo.ToString().ToLower()"
+             role="@(n.Tipo == TipoNotificacao.Erro ? "alert" : "status")">
+            <Icone Nome="@IconeDe(n.Tipo)" Tamanho="20" />
+            <span class="notificacao-texto">@n.Texto</span>
+            <button type="button" class="notificacao-fechar" title="Fechar" @onclick="() => Servico.Fechar(n.Id)">
+                <Icone Nome="fechar" Tamanho="16" Titulo="Fechar" />
+            </button>
+        </div>
+    }
+</div>
+
+@code {
+    // Quando o componente nasce, começa a ouvir o serviço.
+    protected override void OnInitialized() => Servico.Mudou += Atualizar;
+
+    // O aviso pode chegar de fora do componente (por exemplo, quando acaba o tempo de uma notificação):
+    // InvokeAsync põe o StateHasChanged na vez certa para o Blazor desenhar.
+    private void Atualizar() => _ = InvokeAsync(StateHasChanged);
+
+    // Quando o componente desaparece, deixa de ouvir (senão o serviço ficava a chamar um componente morto).
+    public void Dispose() => Servico.Mudou -= Atualizar;
+
+    private static string IconeDe(TipoNotificacao tipo) => tipo switch
+    {
+        TipoNotificacao.Sucesso => "sucesso",
+        TipoNotificacao.Erro => "erro",
+        TipoNotificacao.Aviso => "aviso",
+        _ => "info"
+    };
+}

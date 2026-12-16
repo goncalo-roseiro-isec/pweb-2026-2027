@@ -1,0 +1,101 @@
+@page "/conta/registar"
+@* Criar conta (B.9). Uma página só, partilhada pela Web e pelo MAUI (vive na RCLComum):
+   registar não cria sessão (não há tokens nem cookies), é só um POST à API.
+   Depois de criada a conta, o cliente vai para a página Entrar da sua app. *@
+@inject IAutenticacaoApi Autenticacao
+@inject NavigationManager Navegacao
+
+<PageTitle>Criar conta · FrutiLândia</PageTitle>
+
+<CartaoConta Titulo="Criar conta" Subtitulo="Para guardares os favoritos e o carrinho na tua conta, e fazeres encomendas." Largo="true">
+    <EditForm Model="dados" OnValidSubmit="RegistarAsync">
+        <DataAnnotationsValidator />
+
+        @if (erro is not null)
+        {
+            <div class="alert alert-danger" role="alert">@erro</div>
+        }
+
+        <div class="row g-2 mb-2">
+            <div class="col-sm-6">
+                <label class="form-label" for="nome">Nome</label>
+                <InputText id="nome" @bind-Value="dados.Nome" class="form-control" autocomplete="given-name" />
+                <ValidationMessage For="() => dados.Nome" class="text-danger" />
+            </div>
+            <div class="col-sm-6">
+                <label class="form-label" for="apelido">Apelido</label>
+                <InputText id="apelido" @bind-Value="dados.Apelido" class="form-control" autocomplete="family-name" />
+                <ValidationMessage For="() => dados.Apelido" class="text-danger" />
+            </div>
+        </div>
+
+        <div class="mb-2">
+            <label class="form-label" for="email">Email</label>
+            <InputText id="email" @bind-Value="dados.Email" class="form-control" autocomplete="email" />
+            <ValidationMessage For="() => dados.Email" class="text-danger" />
+        </div>
+
+        <div class="row g-2 mb-2">
+            <div class="col-sm-6">
+                <label class="form-label" for="password">Palavra-passe</label>
+                <InputText id="password" type="password" @bind-Value="dados.Password" class="form-control" autocomplete="new-password" />
+                <ValidationMessage For="() => dados.Password" class="text-danger" />
+            </div>
+            <div class="col-sm-6">
+                <label class="form-label" for="confirmar">Repete a palavra-passe</label>
+                <InputText id="confirmar" type="password" @bind-Value="dados.ConfirmarPassword" class="form-control" autocomplete="new-password" />
+                <ValidationMessage For="() => dados.ConfirmarPassword" class="text-danger" />
+            </div>
+            <div class="col-12 form-text">Pelo menos 6 carateres, com maiúscula, minúscula, algarismo e um símbolo (por exemplo, Fruta.2026).</div>
+        </div>
+
+        <div class="row g-2 mb-3">
+            <div class="col-sm-6">
+                <label class="form-label" for="telemovel">Telemóvel</label>
+                <InputText id="telemovel" type="tel" @bind-Value="dados.Telemovel" class="form-control" autocomplete="tel" />
+                <ValidationMessage For="() => dados.Telemovel" class="text-danger" />
+            </div>
+            <div class="col-sm-6">
+                <label class="form-label" for="nif">NIF</label>
+                <InputNumber id="nif" @bind-Value="dados.NIF" class="form-control" />
+                <ValidationMessage For="() => dados.NIF" class="text-danger" />
+            </div>
+        </div>
+
+        <h2 class="h6 mt-3">Morada</h2>
+        <FormMorada Morada="dados.Morada" />
+
+        @* Desligado enquanto se espera pela API: dois cliques não criam dois pedidos. *@
+        <button type="submit" class="btn btn-primary w-100 mt-4" disabled="@aEnviar">
+            @(aEnviar ? "A criar a conta..." : "Criar conta")
+        </button>
+    </EditForm>
+
+    <p class="mt-3 mb-0 text-center">Já tens conta? <a href="conta/entrar">Entra</a></p>
+</CartaoConta>
+
+@code {
+    private readonly RegistarDto dados = new();
+    private string? erro;
+    private bool aEnviar;
+
+    private async Task RegistarAsync()
+    {
+        aEnviar = true;
+        erro = null;
+
+        var resultado = await Autenticacao.RegistarAsync(dados);
+        aEnviar = false;
+
+        if (!resultado.Sucesso)
+        {
+            // Por exemplo: "Já existe uma conta com o email ana@exemplo.pt." ou "O NIF é inválido."
+            erro = resultado.Mensagem;
+            return;
+        }
+
+        // A mensagem vai no endereço (?conta=criada) e não numa notificação: na Web, a página Entrar
+        // carrega outra vez a página inteira, e uma notificação perdia-se pelo caminho.
+        Navegacao.NavigateTo("conta/entrar?conta=criada");
+    }
+}

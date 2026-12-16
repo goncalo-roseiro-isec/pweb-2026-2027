@@ -1,0 +1,22 @@
+@inherits LayoutComponentBase
+
+@* O layout da versão Web. Só junta peças da RCLComum:
+   a barra de topo (TopBar), a área onde aparece cada página (@Body) e as notificações.
+   As cores, o fundo e as medidas estão no app.css da RCLComum. *@
+<div class="loja">
+    <TopBar />
+
+    <main class="loja-conteudo">
+        @Body
+    </main>
+</div>
+
+@* As notificações (sucesso, erro, aviso), por cima de tudo, no canto do ecrã. *@
+<Notificacoes />
+
+@* Aparece se houver um erro inesperado no servidor (a ligação SignalR cai). *@
+<div id="blazor-error-ui">
+    Ocorreu um erro inesperado.
+    <a href="" class="reload">Recarregar</a>
+    <a class="dismiss">🗙</a>
+</div>

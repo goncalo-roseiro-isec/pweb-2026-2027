@@ -1,0 +1,230 @@
+﻿@page "/produtos/edit"
+@* Do framework: o [Authorize] e o EF Core (IDbContextFactory, Include, ...) *@
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.EntityFrameworkCore
+@* Nosso: as entidades (já estão no _Imports.razor; o scaffolding repete-as) *@
+@using GestaoLoja.Entities
+@* Quem pode abrir: Admin ou Gestor (editar; quadro de permissões, secção 3.0) *@
+@attribute [Authorize(Roles = "Admin,Gestor")]
+@* Serviços do framework, pedidos ao contentor de injeção de dependências *@
+@inject IDbContextFactory<GestaoLoja.Data.ApplicationDbContext> DbFactory
+@inject NavigationManager NavigationManager
+@* Serviços nossos, pedidos pela interface (pasta Interfaces) *@
+@inject IImagensService Imagens
+@inject IMensagensService Mensagens
+
+<PageTitle>Editar produto</PageTitle>
+
+<h1>Editar registo</h1>
+
+@* Erros desta página (por exemplo, nome repetido), a vermelho. *@
+<Aviso Erro="@erro" />
+
+<h4>Produto</h4>
+<hr />
+@if (Produto is null)
+{
+    <p><em>A carregar...</em></p>
+}
+else
+{
+    <div class="row">
+        <div class="col-md-5">
+            <EditForm method="post" Model="Produto" OnValidSubmit="UpdateProduto" FormName="edit" Enhance>
+                <DataAnnotationsValidator />
+                <ValidationSummary class="text-danger" role="alert" />
+                <input type="hidden" name="Produto.Id" value="@Produto.Id" />
+
+                @* A imagem atual, que veio da base de dados; muda logo que se escolhe outra. *@
+                <div class="mb-3">
+                    <img src="@Imagens.Src(Produto.Imagem, Produto.UrlImagem)" class="img-thumbnail"
+                         style="width:150px" title="@Produto.UrlImagem" alt="Imagem do produto" />
+                </div>
+                <div class="mb-3">
+                    <label for="imagem" class="form-label">Nova imagem:</label>
+                    <InputFile id="imagem" OnChange="CarregaImagem" accept=".png,.jpg,.jpeg" class="form-control" />
+                    <div class="text-danger">@erroImagem</div>
+                </div>
+
+                <div class="mb-3">
+                    <label for="nome" class="form-label">Nome:</label>
+                    <InputText id="nome" @bind-Value="Produto.Nome" class="form-control" />
+                    <ValidationMessage For="() => Produto.Nome" class="text-danger" />
+                </div>
+                <div class="mb-3">
+                    <label for="detalhe" class="form-label">Detalhe:</label>
+                    <InputText id="detalhe" @bind-Value="Produto.Detalhe" class="form-control" />
+                    <ValidationMessage For="() => Produto.Detalhe" class="text-danger" />
+                </div>
+                <div class="mb-3">
+                    <label for="origem" class="form-label">Origem:</label>
+                    <InputText id="origem" @bind-Value="Produto.Origem" class="form-control" />
+                </div>
+                <div class="mb-3">
+                    <label for="preco" class="form-label">Preço (€):</label>
+                    <InputNumber id="preco" @bind-Value="Produto.Preco" class="form-control" />
+                    <ValidationMessage For="() => Produto.Preco" class="text-danger" />
+                </div>
+                @* Ficha 8: o preço já inclui IVA; a taxa diz quanto desse preço é imposto. *@
+                <div class="mb-3">
+                    <label for="taxaiva" class="form-label">Taxa de IVA:</label>
+                    <InputSelect id="taxaiva" @bind-Value="Produto.TaxaIva" class="form-select">
+                        @* As opções vêm da classe TaxasIva: nenhuma página escreve os números à mão. *@
+                        @foreach (var taxa in TaxasIva.Todas)
+                        {
+                            <option value="@taxa">@TaxasIva.Nome(taxa) (@taxa %)</option>
+                        }
+                    </InputSelect>
+                    <ValidationMessage For="() => Produto.TaxaIva" class="text-danger" />
+                </div>
+                <div class="mb-3">
+                    <label for="emstock" class="form-label">Stock:</label>
+                    <InputNumber id="emstock" @bind-Value="Produto.EmStock" class="form-control" />
+                    <ValidationMessage For="() => Produto.EmStock" class="text-danger" />
+                </div>
+
+                <div class="mb-3 form-check">
+                    <InputCheckbox id="disponivel" @bind-Value="Produto.Disponivel" class="form-check-input" />
+                    <label for="disponivel" class="form-check-label">Disponível</label>
+                    @* O erro do método Validate da classe Produto (sem stock não pode estar disponível). *@
+                    <ValidationMessage For="() => Produto.Disponivel" class="text-danger" />
+                </div>
+                <div class="mb-3 form-check">
+                    <InputCheckbox id="promocao" @bind-Value="Produto.Promocao" class="form-check-input" />
+                    <label for="promocao" class="form-check-label">Em promoção</label>
+                </div>
+                <div class="mb-3 form-check">
+                    <InputCheckbox id="maisvendido" @bind-Value="Produto.MaisVendido" class="form-check-input" />
+                    <label for="maisvendido" class="form-check-label">Mais vendido</label>
+                </div>
+
+                <div class="mb-3">
+                    <label for="categoria" class="form-label">Categoria:</label>
+                    <InputSelect id="categoria" @bind-Value="Produto.CategoriaId" class="form-select">
+                        @foreach (var c in categorias)
+                        {
+                            <option value="@c.Id">@c.Nome</option>
+                        }
+                    </InputSelect>
+                </div>
+                <div class="mb-3">
+                    <label for="modoentrega" class="form-label">Modo de disponibilização:</label>
+                    <InputSelect id="modoentrega" @bind-Value="Produto.ModoEntregaId" class="form-select">
+                        <option value="">-- sem modo de disponibilização --</option>
+                        @foreach (var m in modos)
+                        {
+                            <option value="@m.Id">@m.Nome</option>
+                        }
+                    </InputSelect>
+                </div>
+
+                <button type="submit" class="btn btn-primary" title="Gravar">
+                    <img src="/img/saveicon.png" style="height:30px" alt="Gravar" />
+                </button>
+                <a href="/produtos" class="btn btn-outline-secondary" title="Voltar à listagem">
+                    <img src="/img/backicon.png" style="height:30px" alt="Voltar" />
+                </a>
+            </EditForm>
+        </div>
+    </div>
+}
+
+@code {
+    // Erro da última tentativa de gravar, mostrado no <Aviso> do topo.
+    private string? erro;
+
+    // O ?id=... do endereço (por exemplo /produtos/edit?id=3).
+    [SupplyParameterFromQuery]
+    private int Id { get; set; }
+
+    [SupplyParameterFromForm]
+    private Produto? Produto { get; set; }
+
+    private List<Categoria> categorias = [];
+    private List<ModoEntrega> modos = [];
+
+    private string? erroImagem;
+
+    // Read: o produto a editar e as listas das caixas de escolha.
+    protected override async Task OnInitializedAsync()
+    {
+        using var context = DbFactory.CreateDbContext();
+        Produto ??= await context.Produtos.FirstOrDefaultAsync(m => m.Id == Id);
+
+        if (Produto is null)
+        {
+            NavigationManager.NavigateTo("notfound");
+            return;
+        }
+
+        // AsNoTracking: as listas são só para mostrar nas caixas de escolha.
+        // Sem ele, o EF liga o Produto aos objetos Categoria e ModoEntrega carregados aqui
+        // (Produto.categoria e Produto.modoentrega), e ao gravar essas ligações antigas
+        // sobrepunham-se à categoria e ao modo escolhidos no formulário.
+        categorias = await context.Categorias.AsNoTracking().OrderBy(c => c.Ordem).ToListAsync();
+        modos = await context.ModosEntrega.AsNoTracking().OrderBy(m => m.Nome).ToListAsync();
+    }
+
+    // Recebe o ficheiro escolhido e substitui a imagem do objeto (ainda não grava).
+    private async Task CarregaImagem(InputFileChangeEventArgs e)
+    {
+        erroImagem = Imagens.Valida(e.File.Name, e.File.Size);
+        if (erroImagem is not null || Produto is null)
+        {
+            return;
+        }
+
+        // O ficheiro chega do browser como IBrowserFile; o serviço só precisa do conteúdo (um Stream).
+        await using var conteudo = e.File.OpenReadStream(Imagens.TamanhoMaximo);
+        Produto.Imagem = await Imagens.LerBytesAsync(conteudo);
+        Produto.UrlImagem = e.File.Name;
+    }
+
+    // Update: Attach + Modified diz ao EF que o objeto existe e mudou; SaveChangesAsync faz o UPDATE.
+    private async Task UpdateProduto()
+    {
+        erro = null;
+        using var context = DbFactory.CreateDbContext();
+
+        // Nome repetido: avisa já, em vez de deixar a base de dados recusar (índice único).
+        if (await context.Produtos.AnyAsync(x => x.Nome == Produto!.Nome && x.Id != Produto.Id))
+        {
+            erro = $"Já existe um produto com o nome \"{Produto!.Nome}\".";
+            return;
+        }
+
+        context.Attach(Produto!).State = EntityState.Modified;
+
+        try
+        {
+            await context.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Alguém apagou o registo entretanto?
+            if (!ProdutoExists(Produto!.Id))
+            {
+                NavigationManager.NavigateTo("notfound");
+            }
+            else
+            {
+                throw;
+            }
+        }
+        catch (DbUpdateException)
+        {
+            // A base de dados recusou (índice único ou restrição CHECK).
+            erro = "Não foi possível gravar: a base de dados recusou os dados.";
+            return;
+        }
+
+        Mensagens.Sucesso("Produto alterado.");
+        NavigationManager.NavigateTo("/produtos");
+    }
+
+    private bool ProdutoExists(int id)
+    {
+        using var context = DbFactory.CreateDbContext();
+        return context.Produtos.Any(e => e.Id == id);
+    }
+}

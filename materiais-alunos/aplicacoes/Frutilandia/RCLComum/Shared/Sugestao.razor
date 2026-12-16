@@ -1,0 +1,24 @@
+@* "A nossa sugestão": um produto em destaque, no fundo da Home.
+   A Home escolhe o produto e passa-o aqui. Reutiliza Preco, ImagemProduto e os botões. *@
+<section class="sugestao">
+    <h2 class="sugestao-titulo">A nossa sugestão</h2>
+    <div class="sugestao-cartao">
+        <a class="sugestao-imagem" href="produto/@Produto.Id">
+            <ImagemProduto Imagem="Produto.Imagem" Alt="@Produto.Nome" />
+        </a>
+        <div class="sugestao-texto">
+            <h3>@Produto.Nome</h3>
+            <p>@Produto.Detalhe</p>
+            <Preco Valor="Produto.Preco" Unidade="@Produto.ModoEntrega?.Nome" />
+        </div>
+        <div class="sugestao-botoes">
+            <BotaoFavorito Produto="Produto" />
+            <BotaoInfo Produto="Produto" />
+            <BotaoCarrinho Produto="Produto" />
+        </div>
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public ProdutoDto Produto { get; set; } = default!;
+}

@@ -1,0 +1,268 @@
+@page "/encomendas/{Id:int}"
+@* Ficha 8 (aula C): uma encomenda do cliente. O que foi pedido e o que foi confirmado, os totais,
+   as moradas, o histórico e os botões Pagar e Cancelar.
+   Os botões aparecem conforme o que a API diz (PodePagar, PodeCancelar): a regra está num só sítio.
+   Se o endereço tiver o Id de uma encomenda de outro cliente, a API responde 404. *@
+@attribute [Authorize]
+@inject IEncomendasApi EncomendasApi
+@inject INotificacoes Notificacoes
+
+<PageTitle>Encomenda · FrutiLândia</PageTitle>
+
+<Voltar Href="encomendas" Texto="As minhas encomendas" />
+
+@if (encomenda is null && erro is not null)
+{
+    <div class="alert alert-danger" role="alert">@erro</div>
+}
+else if (encomenda is null)
+{
+    <Carregando Texto="A carregar a encomenda..." />
+}
+else
+{
+    <h1>Encomenda @encomenda.Numero <EtiquetaEstado Estado="@encomenda.Estado" Nome="@encomenda.EstadoNome" /></h1>
+    <p class="text-muted">Feita a @Formatos.Quando(encomenda.Data)</p>
+
+    @* Acabada de criar: diz o que aconteceu, de forma simples. *@
+    @if (criada)
+    {
+        var incompletas = encomenda.Linhas.Count(l => l.Incompleta);
+        <div class="alert @(incompletas == 0 ? "alert-success" : "alert-warning")" role="status">
+            A tua encomenda foi criada.
+            @if (incompletas == 0)
+            {
+                <span>Tínhamos tudo em stock.</span>
+            }
+            else
+            {
+                <span>Não tínhamos stock suficiente para @incompletas produto(s): vê as colunas "Pedido" e "Confirmado".
+                    Só pagas o que foi confirmado.</span>
+            }
+        </div>
+    }
+
+    @if (erro is not null)
+    {
+        <div class="alert alert-danger" role="alert">@erro</div>
+    }
+
+    <div class="encomenda-acoes">
+        @if (encomenda.PodePagar)
+        {
+            <button type="button" class="btn btn-primary" disabled="@aPagar" @onclick="PagarAsync">
+                Pagar @Formatos.Euros(encomenda.Total)
+            </button>
+        }
+        @if (encomenda.PodeCancelar)
+        {
+            <button type="button" class="btn btn-outline-danger" @onclick="() => aCancelar = true">Cancelar encomenda</button>
+        }
+        @if (encomenda.Estado == "AguardaConfirmacao")
+        {
+            <span class="text-muted">Pagamento recebido. A loja vai confirmá-lo.</span>
+        }
+    </div>
+
+    <table class="table align-middle encomenda-linhas">
+        <thead>
+            <tr>
+                <th>Produto</th>
+                <th class="text-end">Preço</th>
+                <th class="text-end">Pedido</th>
+                <th class="text-end">Confirmado</th>
+                <th class="text-end">Total</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var linha in encomenda.Linhas)
+            {
+                <tr class="@(linha.Incompleta ? "table-warning" : "")">
+                    <td>
+                        @linha.Nome
+                        @if (linha.Incompleta)
+                        {
+                            <small class="d-block text-danger">Faltou stock</small>
+                        }
+                    </td>
+                    <td class="text-end">@Formatos.Euros(linha.PrecoUnitario)</td>
+                    <td class="text-end">@linha.QuantidadePedida</td>
+                    <td class="text-end">@linha.QuantidadeConfirmada</td>
+                    <td class="text-end">@Formatos.Euros(linha.TotalLinha)</td>
+                </tr>
+            }
+        </tbody>
+        <tfoot>
+            <tr><td colspan="4" class="text-end">Total sem IVA</td><td class="text-end">@Formatos.Euros(encomenda.TotalSemIva)</td></tr>
+            <tr><td colspan="4" class="text-end">IVA</td><td class="text-end">@Formatos.Euros(encomenda.TotalIva)</td></tr>
+            <tr><td colspan="4" class="text-end">Portes</td><td class="text-end">grátis</td></tr>
+            <tr class="fw-bold"><td colspan="4" class="text-end">Total</td><td class="text-end">@Formatos.Euros(encomenda.Total)</td></tr>
+        </tfoot>
+    </table>
+
+    @* As moradas, o pagamento e o envio: três cartões lado a lado (no telemóvel, um por baixo do outro). *@
+    <div class="encomenda-cartoes">
+        <section class="encomenda-cartao">
+            <h2>Entrega</h2>
+            <BlocoMorada Morada="encomenda.MoradaEntrega" />
+            @if (!string.IsNullOrWhiteSpace(encomenda.TelemovelCliente))
+            {
+                <p class="encomenda-dado"><span>Telemóvel</span>@encomenda.TelemovelCliente</p>
+            }
+        </section>
+
+        <section class="encomenda-cartao">
+            <h2>Faturação</h2>
+            @if (FaturacaoIgualEntrega)
+            {
+                <p class="text-muted mb-0">A mesma morada da entrega.</p>
+            }
+            else
+            {
+                <BlocoMorada Morada="encomenda.MoradaFaturacao" />
+            }
+            <p class="encomenda-dado"><span>NIF</span>@(encomenda.Nif?.ToString() ?? "consumidor final")</p>
+        </section>
+
+        <section class="encomenda-cartao">
+            <h2>Pagamento e envio</h2>
+            @* Dois passos, cada um com uma bola: verde quando já aconteceu. *@
+            <div class="encomenda-passo @(encomenda.DataPagamento is null ? "" : "feito")">
+                <strong>Pagamento</strong>
+                @if (encomenda.DataPagamento is DateTime pago)
+                {
+                    <span>Pago a @Formatos.Quando(pago)@(encomenda.Estado == "Cancelada" ? " · reembolsado" : "")</span>
+                    <code>@encomenda.ReferenciaPagamento</code>
+                }
+                else
+                {
+                    <span>@(encomenda.Estado == "Cancelada" ? "Não foi pago" : "Por pagar")</span>
+                }
+            </div>
+            <div class="encomenda-passo @(encomenda.CodigoExpedicao is null ? "" : "feito")">
+                <strong>Envio</strong>
+                @if (encomenda.CodigoExpedicao is not null)
+                {
+                    <span>@(encomenda.Estado == "Entregue" ? "Entregue" : "A caminho")</span>
+                    <code>@encomenda.CodigoExpedicao</code>
+                }
+                else
+                {
+                    <span>@(encomenda.Estado == "Cancelada" ? "Não vai ser enviada" : "Ainda não foi enviada")</span>
+                }
+            </div>
+        </section>
+    </div>
+
+    @* O histórico: o que aconteceu, quando e por quem (o cliente ou a loja), numa linha do tempo.
+       Classes com o prefixo historico-: "loja" sozinha já é a classe do layout (app.css). *@
+    <h2 class="h5">Histórico</h2>
+    <ol class="encomenda-historico">
+        @foreach (var acao in encomenda.Acoes)
+        {
+            var doCliente = acao.Perfil == "Cliente";
+            <li class="@(doCliente ? "historico-cliente" : "historico-loja")">
+                <div class="encomenda-historico-topo">
+                    <span>@Formatos.Quando(acao.Data)</span>
+                    <span class="encomenda-quem">@(doCliente ? "Tu" : "A loja")</span>
+                </div>
+                @acao.Descricao
+            </li>
+        }
+    </ol>
+}
+
+@* O "loader" do pagamento: tapa a página enquanto o banco (simulado) responde. *@
+@if (aPagar)
+{
+    <div class="pagamento-loader" role="status" aria-live="polite">
+        <div class="pagamento-caixa">
+            <div class="spinner-border text-primary" aria-hidden="true"></div>
+            <p class="mt-3 mb-1">A processar o pagamento...</p>
+            <p class="small text-muted mb-0">Não feches esta página.</p>
+        </div>
+    </div>
+}
+
+<Modal Titulo="Cancelar encomenda" Aberto="aCancelar" AoFechar="() => aCancelar = false">
+    <ChildContent>
+        <p>Cancelar a encomenda @(encomenda?.Numero)? Os produtos voltam para a loja@(JaPaga ? " e o pagamento é devolvido (simulado)" : "").</p>
+        <label class="form-label" for="motivo">Motivo <span class="text-muted">(opcional)</span></label>
+        <input id="motivo" class="form-control" maxlength="200" @bind="motivo" />
+    </ChildContent>
+    <Rodape>
+        <button type="button" class="btn btn-secondary" @onclick="() => aCancelar = false">Voltar</button>
+        <button type="button" class="btn btn-danger" disabled="@aEnviarCancelamento" @onclick="CancelarAsync">Cancelar encomenda</button>
+    </Rodape>
+</Modal>
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    // ?nova=true: acabou de ser criada (vem da página Finalizar encomenda).
+    [SupplyParameterFromQuery(Name = "nova")] public bool Nova { get; set; }
+
+    // A faturação só aparece por extenso se for diferente da entrega.
+    private bool FaturacaoIgualEntrega =>
+        Formatos.Morada(encomenda!.MoradaFaturacao) == Formatos.Morada(encomenda.MoradaEntrega);
+
+    private EncomendaDto? encomenda;
+    private string? erro;
+    private bool criada;
+    private bool aPagar;
+    private bool aCancelar;
+    private bool aEnviarCancelamento;
+    private string motivo = "";
+
+    private bool JaPaga => encomenda?.Estado is "AguardaConfirmacao" or "Paga";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        criada = Nova;
+        erro = null;
+        var resultado = await EncomendasApi.ObterAsync(Id);
+        if (resultado.Sucesso)
+            encomenda = resultado.Dados;
+        else
+            erro = resultado.Mensagem;
+    }
+
+    private async Task PagarAsync()
+    {
+        aPagar = true;          // aparece o loader
+        erro = null;
+        criada = false;
+        var resultado = await EncomendasApi.PagarAsync(Id);
+        aPagar = false;         // desaparece
+
+        if (resultado.Sucesso)
+        {
+            encomenda = resultado.Dados;
+            Notificacoes.Sucesso("Pagamento feito. A loja vai confirmá-lo.");
+        }
+        else
+        {
+            erro = resultado.Mensagem;
+        }
+    }
+
+    private async Task CancelarAsync()
+    {
+        aEnviarCancelamento = true;
+        erro = null;
+        criada = false;
+        var resultado = await EncomendasApi.CancelarAsync(Id, motivo);
+        aEnviarCancelamento = false;
+        aCancelar = false;
+
+        if (resultado.Sucesso)
+        {
+            encomenda = resultado.Dados;
+            Notificacoes.Info($"A encomenda {encomenda!.Numero} foi cancelada.");
+        }
+        else
+        {
+            erro = resultado.Mensagem;
+        }
+    }
+}

@@ -1,0 +1,96 @@
+@* Um carrossel genérico: serve para categorias, para produtos, para o que for.
+   @typeparam TItem: o tipo dos elementos é escolhido por quem usa o componente.
+   Quem usa decide também COMO se desenha cada elemento (ItemTemplate).
+
+   Uso:
+   <Carrossel Itens="produtos" MostrarIndicadores="true">
+       <ItemTemplate Context="produto">
+           <CartaoProduto Produto="produto" />
+       </ItemTemplate>
+   </Carrossel>
+
+   Como funciona (sem JavaScript):
+   - guarda um índice: o elemento que aparece primeiro;
+   - as setas mudam o índice; a lista é desenhada "rodada" a partir dele
+     (do índice até ao fim, e depois do início até ao índice): nunca há fim;
+   - a pista esconde o que não cabe (overflow: hidden), e é o CSS que decide quantos
+     cabem: 2 no telemóvel, 3 no tablet, 4 no PC, 5 na TV. *@
+@typeparam TItem
+
+<section class="carrossel">
+    @if (Titulo is not null)
+    {
+        <h2 class="carrossel-titulo">@Titulo</h2>
+    }
+
+    @if (Itens.Count == 0)
+    {
+        @Vazio
+    }
+    else
+    {
+        <div class="carrossel-corpo">
+            <button type="button" class="carrossel-seta" title="Anterior" disabled="@(Itens.Count < 2)" @onclick="Anterior">
+                <Icone Nome="seta-esquerda" Titulo="Anterior" />
+            </button>
+
+            <div class="carrossel-pista">
+                @foreach (var item in Rodados)
+                {
+                    <div class="carrossel-item">@ItemTemplate(item)</div>
+                }
+            </div>
+
+            <button type="button" class="carrossel-seta" title="Seguinte" disabled="@(Itens.Count < 2)" @onclick="Seguinte">
+                <Icone Nome="seta-direita" Titulo="Seguinte" />
+            </button>
+        </div>
+
+        @if (MostrarIndicadores)
+        {
+            @* Um ponto por elemento, como na figura; o ponto do elemento que está em primeiro fica cheio. *@
+            <div class="carrossel-pontos">
+                @for (var i = 0; i < Itens.Count; i++)
+                {
+                    var posicao = i;   // cópia: o "i" continua a mudar depois do ciclo
+                    <button type="button" class="carrossel-ponto @(posicao == indice ? "ativo" : "")"
+                            title="Ir para o @(posicao + 1)" @onclick="() => indice = posicao"></button>
+                }
+            </div>
+        }
+    }
+</section>
+
+@code {
+    // Os elementos a mostrar.
+    [Parameter, EditorRequired] public IReadOnlyList<TItem> Itens { get; set; } = [];
+
+    // Como se desenha cada elemento. RenderFragment<TItem>: um pedaço de Razor que recebe um TItem.
+    [Parameter, EditorRequired] public RenderFragment<TItem> ItemTemplate { get; set; } = default!;
+
+    // Mostrar os pontos por baixo? (sim nos produtos, não nas categorias, como nas figuras)
+    [Parameter] public bool MostrarIndicadores { get; set; }
+
+    // Título por cima (opcional).
+    [Parameter] public string? Titulo { get; set; }
+
+    // O que aparece se a lista vier vazia (opcional).
+    [Parameter] public RenderFragment? Vazio { get; set; }
+
+    // O elemento que aparece em primeiro lugar.
+    private int indice;
+
+    // A lista rodada: [indice .. fim] seguido de [início .. indice[
+    private IEnumerable<TItem> Rodados => Itens.Skip(indice).Concat(Itens.Take(indice));
+
+    // Se a lista mudar e encolher, o índice volta ao início.
+    protected override void OnParametersSet()
+    {
+        if (indice >= Itens.Count)
+            indice = 0;
+    }
+
+    // "% Itens.Count": depois do último vem o primeiro, e antes do primeiro vem o último.
+    private void Anterior() => indice = (indice - 1 + Itens.Count) % Itens.Count;
+    private void Seguinte() => indice = (indice + 1) % Itens.Count;
+}

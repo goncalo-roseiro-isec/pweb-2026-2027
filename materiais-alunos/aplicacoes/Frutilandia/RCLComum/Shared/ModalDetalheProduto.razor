@@ -1,0 +1,38 @@
+@using System.Globalization
+@* O detalhe rápido de um produto, num modal (o botão ⓘ de cada cartão).
+   Para ver tudo, há a página Produto/{id} (ligação no fim). *@
+@* Com uma secção com nome (Rodape), o conteúdo principal também tem de ter nome: ChildContent.
+   Nada pode ficar solto entre as duas, nem um comentário. *@
+<Modal Titulo="@Produto.Nome" Aberto="Aberto" AoFechar="AoFechar">
+    <ChildContent>
+        <div class="detalhe">
+            <div class="detalhe-imagem">
+                <ImagemProduto Imagem="Produto.Imagem" Alt="@Produto.Nome" />
+            </div>
+            <div>
+                <p>@Produto.Detalhe</p>
+                <p><Preco Valor="Produto.Preco" Unidade="@Produto.ModoEntrega?.Nome" /></p>
+                <dl class="detalhe-dados">
+                    <dt>Categoria</dt>
+                    <dd>@Produto.Categoria.Nome</dd>
+                    @if (!string.IsNullOrWhiteSpace(Produto.Origem))
+                    {
+                        <dt>Origem</dt>
+                        <dd>@Produto.Origem</dd>
+                    }
+                    <dt>Em stock</dt>
+                    <dd>@(Produto.Disponivel ? Produto.EmStock.ToString("0.##", CultureInfo.GetCultureInfo("pt-PT")) : "Esgotado")</dd>
+                </dl>
+            </div>
+        </div>
+    </ChildContent>
+    <Rodape>
+        <a class="btn btn-outline-secondary" href="produto/@Produto.Id">Ver a página do produto</a>
+    </Rodape>
+</Modal>
+
+@code {
+    [Parameter, EditorRequired] public ProdutoDto Produto { get; set; } = default!;
+    [Parameter] public bool Aberto { get; set; }
+    [Parameter] public EventCallback AoFechar { get; set; }
+}

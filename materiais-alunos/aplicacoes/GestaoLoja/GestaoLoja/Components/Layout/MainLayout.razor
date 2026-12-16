@@ -1,0 +1,27 @@
+﻿@inherits LayoutComponentBase
+
+<div class="page">
+    @* Coluna da esquerda: o menu vertical (NavMenu.razor). *@
+    <div class="sidebar">
+        <NavMenu />
+    </div>
+
+    <main>
+        @* Barra horizontal: o contentor (cor, altura, posição) é do layout;
+           o conteúdo (conta do utilizador e Sobre) é o componente TopBar.razor. *@
+        <div class="top-row px-4">
+            <TopBar />
+        </div>
+
+        @* Aqui aparece a página do endereço atual (Home, Sobre, Produtos, ...). *@
+        <article class="content px-4">
+            @Body
+        </article>
+    </main>
+</div>
+
+<div id="blazor-error-ui">
+    Ocorreu um erro inesperado.
+    <a href="" class="reload">Recarregar</a>
+    <a class="dismiss">🗙</a>
+</div>

@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <ProjectReference Include="..\RCLAPI\RCLAPI.csproj" />
+    <ProjectReference Include="..\RCLComum\RCLComum.csproj" />
+    <ProjectReference Include="..\RCLCompras\RCLCompras.csproj" />
+    <ProjectReference Include="..\RCLProdutos\RCLProdutos.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+</Project>

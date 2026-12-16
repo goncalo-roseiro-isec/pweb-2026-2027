@@ -1,0 +1,69 @@
+@page "/produtos"
+@page "/produtos/{CategoriaId:int}"
+@* Os produtos de uma categoria (o clique num cartão de categoria da Home).
+   /produtos e /produtos/0 mostram todos. *@
+@inject ICategoriasApi CategoriasApi
+@inject IProdutosApi ProdutosApi
+
+<PageTitle>@titulo · FrutiLândia</PageTitle>
+
+<Voltar />
+<h1>@titulo</h1>
+
+@if (erro is not null)
+{
+    <div class="alert alert-danger" role="alert">@erro</div>
+}
+else if (produtos is null)
+{
+    <Carregando Texto="A carregar os produtos..." />
+}
+else if (produtos.Count == 0)
+{
+    <p>Esta categoria ainda não tem produtos.</p>
+}
+else
+{
+    <div class="grelha">
+        @foreach (var produto in produtos)
+        {
+            <CartaoProduto @key="produto.Id" Produto="produto" />
+        }
+    </div>
+}
+
+@code {
+    // Vem do endereço: /produtos/3 → 3. Sem número (/produtos) fica 0.
+    [Parameter] public int CategoriaId { get; set; }
+
+    private List<ProdutoDto>? produtos;
+    private string titulo = "Produtos";
+    private string? erro;
+
+    // ATENÇÃO: OnParametersSetAsync, e não OnInitializedAsync.
+    // Passar de /produtos/1 para /produtos/2 não cria uma página nova: o Blazor reutiliza
+    // esta e só muda o parâmetro. O OnInitializedAsync já não voltava a correr,
+    // e a lista ficava a da categoria anterior. O OnParametersSetAsync corre sempre que o parâmetro muda.
+    protected override async Task OnParametersSetAsync()
+    {
+        produtos = null;
+        erro = null;
+
+        var resultado = CategoriaId == 0
+            ? await ProdutosApi.ObterTodosAsync()
+            : await CategoriasApi.ObterProdutosAsync(CategoriaId);
+
+        if (!resultado.Sucesso)
+        {
+            titulo = "Produtos";
+            erro = resultado.Mensagem;
+            return;
+        }
+
+        produtos = resultado.Dados!;
+
+        // O nome da categoria vem no próprio produto (ProdutoDto.Categoria.Nome).
+        titulo = CategoriaId == 0 ? "Todos os produtos"
+               : produtos.FirstOrDefault()?.Categoria.Nome ?? "Produtos";
+    }
+}

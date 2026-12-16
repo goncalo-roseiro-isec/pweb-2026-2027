@@ -1,0 +1,32 @@
+@* O cartão de um produto: o ♡ no canto superior direito, o nome e o preço,
+   a imagem, e os botões ⓘ e carrinho centrados na base.
+   Recebe o produto e desenha-o; não fala com a API.
+   Os botões ♡ e carrinho têm comportamento próprio (cada um pede o seu serviço de estado). *@
+<article class="cartao-produto @(Produto.Disponivel ? "" : "indisponivel")">
+    <div class="cartao-produto-favorito">
+        <BotaoFavorito Produto="Produto" />
+    </div>
+
+    <header class="cartao-produto-topo">
+        <span class="cartao-produto-nome">@Produto.Nome</span>
+        <Preco Valor="Produto.Preco" Unidade="@Produto.ModoEntrega?.Nome" />
+    </header>
+
+    <a class="cartao-produto-imagem" href="produto/@Produto.Id">
+        <ImagemProduto Imagem="Produto.Imagem" Alt="@Produto.Nome" />
+    </a>
+
+    @if (!Produto.Disponivel)
+    {
+        <span class="cartao-produto-aviso">Esgotado</span>
+    }
+
+    <footer class="cartao-produto-botoes">
+        <BotaoInfo Produto="Produto" />
+        <BotaoCarrinho Produto="Produto" />
+    </footer>
+</article>
+
+@code {
+    [Parameter, EditorRequired] public ProdutoDto Produto { get; set; } = default!;
+}

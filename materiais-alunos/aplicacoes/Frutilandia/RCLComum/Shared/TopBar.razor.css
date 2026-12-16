@@ -1,0 +1,196 @@
+/* CSS isolado: só se aplica ao TopBar.razor. As cores vêm das variáveis do app.css. */
+
+.topbar {
+    position: sticky;            /* fica visível quando se desce na página */
+    top: 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    height: var(--altura-topo);
+    padding: 0 1.25rem;
+    background-color: var(--cor-primaria);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+}
+
+/* ---------- 1. Marca ---------- */
+.topbar-marca {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 1.6rem;
+    font-weight: 700;
+    color: var(--cor-marca);
+    text-decoration: none;
+    text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.25);
+    white-space: nowrap;
+}
+
+    .topbar-marca:hover {
+        color: var(--cor-marca);
+    }
+
+.topbar-logo {
+    width: 2.5rem;
+    height: 2.5rem;
+}
+
+/* A localização: pequena e mais clara, junto à marca. */
+.topbar-local {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    color: rgba(255, 255, 255, 0.85);
+    font-size: 0.9rem;
+    white-space: nowrap;
+}
+
+/* ---------- 2. e 3. Grupos à direita ---------- */
+.topbar-grupo {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+/* O primeiro grupo empurra tudo o que vem depois para a direita. */
+.topbar-local + .topbar-grupo {
+    margin-left: auto;
+}
+
+/* A conta: afastada da loja por uma linha vertical. */
+.topbar-conta {
+    margin-left: 0.75rem;
+    padding-left: 1.25rem;
+    border-left: 1px solid rgba(255, 255, 255, 0.45);
+}
+
+/* Carrinho e Favoritos: ícone + texto, sem caixa. */
+.topbar-acao {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.4rem 0.6rem;
+    border-radius: 0.4rem;
+    color: #fff;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+    .topbar-acao:hover {
+        background-color: rgba(255, 255, 255, 0.15);
+        color: #fff;
+    }
+
+/* Entrar e Registar: botões arredondados. */
+.topbar-botao {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.35rem 0.9rem;
+    border-radius: 2rem;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+/* O Sair é um <button>: tira-se o fundo e o contorno que o browser dá aos botões. */
+button.topbar-botao {
+    background: none;
+    font: inherit;
+    cursor: pointer;
+}
+
+.topbar-entrar {
+    border: 2px solid #fff;
+    color: #fff;
+}
+
+    .topbar-entrar:hover {
+        background-color: #fff;
+        color: var(--cor-primaria);
+    }
+
+.topbar-registar {
+    border: 2px solid var(--cor-marca);
+    background-color: var(--cor-marca);
+    color: var(--cor-texto);
+}
+
+    .topbar-registar:hover {
+        filter: brightness(1.08);
+        color: var(--cor-texto);
+    }
+
+/* "Olá, Ana": o nome do cliente, com o ícone, antes do Sair. Leva à página A minha conta. */
+.topbar-ola {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.4rem 0.6rem;
+    border-radius: 0.4rem;
+    color: #fff;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+    .topbar-ola:hover {
+        background-color: rgba(255, 255, 255, 0.15);
+        color: #fff;
+    }
+
+/* O número ao lado do carrinho e dos favoritos. */
+.topbar-contador {
+    min-width: 1.3rem;
+    height: 1.3rem;
+    padding: 0 0.35rem;
+    border-radius: 1rem;
+    background-color: var(--cor-marca);
+    color: var(--cor-texto);
+    font-size: 0.8rem;
+    font-weight: 700;
+    line-height: 1.3rem;
+    text-align: center;
+}
+
+/* O valor do carrinho: a seguir ao contador, em negrito. */
+.topbar-valor {
+    font-size: 0.9rem;
+    font-weight: 700;
+}
+
+/* ---------- Ecrãs médios: a localização sai ---------- */
+@media (max-width: 900px) {
+    .topbar-local {
+        display: none;
+    }
+
+    .topbar-grupo:first-of-type {
+        margin-left: auto;
+    }
+}
+
+/* ---------- Telemóvel: só ícones ---------- */
+@media (max-width: 640px) {
+    .topbar {
+        gap: 0.5rem;
+        padding: 0 0.75rem;
+    }
+
+    .topbar-texto {
+        display: none;
+    }
+
+    .topbar-marca {
+        font-size: 1.3rem;
+    }
+
+    .topbar-conta {
+        margin-left: 0.25rem;
+        padding-left: 0.5rem;
+    }
+
+    .topbar-botao {
+        padding: 0.35rem;
+    }
+}

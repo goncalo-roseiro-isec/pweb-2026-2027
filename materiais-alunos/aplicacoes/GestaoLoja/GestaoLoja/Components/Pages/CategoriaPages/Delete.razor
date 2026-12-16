@@ -1,0 +1,120 @@
+﻿@page "/categoria/delete"
+@* Do framework: o [Authorize] e o EF Core (IDbContextFactory, Include, ...) *@
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.EntityFrameworkCore
+@* Nosso: as entidades (já estão no _Imports.razor; o scaffolding repete-as) *@
+@using GestaoLoja.Entities
+@* Quem pode abrir: Admin ou Gestor (apagar; quadro de permissões, secção 3.0) *@
+@attribute [Authorize(Roles = "Admin,Gestor")]
+@* Serviços do framework, pedidos ao contentor de injeção de dependências *@
+@inject IDbContextFactory<GestaoLoja.Data.ApplicationDbContext> DbFactory
+@inject NavigationManager NavigationManager
+@* Serviços nossos, pedidos pela interface (pasta Interfaces) *@
+@inject IImagensService Imagens
+@inject IMensagensService Mensagens
+
+<PageTitle>Apagar</PageTitle>
+
+<h1>Apagar registo</h1>
+
+<h3>Tem a certeza de que quer apagar este registo?</h3>
+<div>
+    <h4>Categoria</h4>
+    <hr />
+    @if (categoria is null)
+    {
+        <p><em>A carregar...</em></p>
+    }
+    else
+    {
+        <img src="@Imagens.Src(categoria.Imagem, categoria.UrlImagem)" class="img-thumbnail mb-3"
+             style="width:200px" alt="@categoria.Nome" />
+
+        <dl class="row">
+            <dt class="col-sm-2">Nome</dt>
+            <dd class="col-sm-10">@categoria.Nome</dd>
+            <dt class="col-sm-2">Ordem</dt>
+            <dd class="col-sm-10">@categoria.Ordem</dd>
+        </dl>
+
+        @* A relação Categoria-Produto é obrigatória e tem cascata (ficha 4):
+           apagar a categoria apaga também os seus produtos. Avisa-se antes. *@
+        @if (nProdutos > 0)
+        {
+            <p class="text-danger">
+                Atenção: esta categoria tem @nProdutos produto(s), que também vão ser apagados.
+            </p>
+        }
+
+        @* Apagar pede primeiro confirmação, se a categoria tiver produtos (ver PedeConfirmacao). *@
+        <EditForm method="post" Model="categoria" OnValidSubmit="PedeConfirmacao" FormName="delete" Enhance>
+            <button type="submit" class="btn btn-danger" title="Apagar">
+                <img src="/img/deleteicon.png" style="height:30px" alt="Apagar" />
+            </button> |
+            <a href="/categoria" class="btn btn-outline-secondary" title="Voltar à listagem">
+                <img src="/img/backicon.png" style="height:30px" alt="Voltar" />
+            </a>
+        </EditForm>
+
+        @* Janela de confirmação (Components/Shared/Confirmacao.razor). Só aparece quando confirmar é true. *@
+        <Confirmacao Visivel="confirmar"
+                     Titulo="Apagar também os produtos?"
+                     Texto="@($"A categoria {categoria.Nome} tem {nProdutos} produto(s). Ao apagá-la, a base de dados apaga também esses produtos. Quer continuar?")"
+                     TextoConfirmar="Apagar tudo"
+                     OnConfirmar="DeleteCategoria"
+                     OnCancelar="() => confirmar = false" />
+    }
+</div>
+
+@code {
+    private Categoria? categoria;
+
+    // Quantos produtos pertencem a esta categoria.
+    private int nProdutos;
+
+    // A janela de confirmação está aberta?
+    private bool confirmar;
+
+    [SupplyParameterFromQuery]
+    private int Id { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        using var context = DbFactory.CreateDbContext();
+        categoria = await context.Categorias.FirstOrDefaultAsync(m => m.Id == Id);
+
+        if (categoria is null)
+        {
+            NavigationManager.NavigateTo("notfound");
+            return;
+        }
+
+        nProdutos = await context.Produtos.CountAsync(p => p.CategoriaId == Id);
+    }
+
+    // Carregar em Apagar: com produtos, abre a janela de confirmação; sem produtos, apaga já.
+    private async Task PedeConfirmacao()
+    {
+        if (nProdutos > 0)
+        {
+            confirmar = true;
+            return;
+        }
+
+        await DeleteCategoria();
+    }
+
+    // Delete: Remove marca o objeto para apagar; SaveChangesAsync faz o DELETE.
+    // Os produtos da categoria são apagados pela própria base de dados (ON DELETE CASCADE).
+    private async Task DeleteCategoria()
+    {
+        using var context = DbFactory.CreateDbContext();
+        context.Categorias.Remove(categoria!);
+        await context.SaveChangesAsync();
+
+        Mensagens.Sucesso(nProdutos > 0
+            ? $"Categoria apagada, com os seus {nProdutos} produto(s)."
+            : "Categoria apagada.");
+        NavigationManager.NavigateTo("/categoria");
+    }
+}

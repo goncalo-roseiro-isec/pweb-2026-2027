@@ -1,0 +1,122 @@
+﻿@page "/categoria/create"
+@* Do framework: o [Authorize] e o EF Core (IDbContextFactory, Include, ...) *@
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.EntityFrameworkCore
+@* Nosso: as entidades (já estão no _Imports.razor; o scaffolding repete-as) *@
+@using GestaoLoja.Entities
+@* Quem pode abrir: Admin ou Gestor (criar; quadro de permissões, secção 3.0) *@
+@attribute [Authorize(Roles = "Admin,Gestor")]
+@* Serviços do framework, pedidos ao contentor de injeção de dependências *@
+@inject IDbContextFactory<GestaoLoja.Data.ApplicationDbContext> DbFactory
+@inject NavigationManager NavigationManager
+@* Serviços nossos, pedidos pela interface (pasta Interfaces) *@
+@inject IImagensService Imagens
+@inject IMensagensService Mensagens
+
+<PageTitle>Nova categoria</PageTitle>
+
+<h1>Criar registo</h1>
+
+@* Erros desta página (por exemplo, nome repetido), a vermelho. *@
+<Aviso Erro="@erro" />
+
+<h4>Categoria</h4>
+<hr />
+<div class="row">
+    <div class="col-md-4">
+        <EditForm method="post" Model="Categoria" OnValidSubmit="AddCategoria" FormName="create" Enhance>
+            <DataAnnotationsValidator />
+            <ValidationSummary class="text-danger" role="alert" />
+
+            @* Pré-visualização: os bytes que já estão em Categoria.Imagem, ou a imagem "sem imagem". *@
+            <div class="mb-3">
+                <img src="@Imagens.Src(Categoria.Imagem, Categoria.UrlImagem)" class="img-thumbnail"
+                     style="width:150px" alt="Imagem da categoria" />
+            </div>
+
+            <div class="mb-3">
+                <label for="nome" class="form-label">Nome:</label>
+                <InputText id="nome" @bind-Value="Categoria.Nome" class="form-control" />
+                <ValidationMessage For="() => Categoria.Nome" class="text-danger" />
+            </div>
+            <div class="mb-3">
+                <label for="ordem" class="form-label">Ordem na listagem:</label>
+                <InputNumber id="ordem" @bind-Value="Categoria.Ordem" class="form-control" />
+                <ValidationMessage For="() => Categoria.Ordem" class="text-danger" />
+            </div>
+
+            @* Em vez da caixa de texto UrlImagem que o scaffolder gerou: escolher um ficheiro.
+               OnChange corre assim que o ficheiro é escolhido, antes de gravar. *@
+            <div class="mb-3">
+                <label for="imagem" class="form-label">Imagem:</label>
+                <InputFile id="imagem" OnChange="CarregaImagem" accept=".png,.jpg,.jpeg" class="form-control" />
+                <div class="text-danger">@erroImagem</div>
+            </div>
+
+            <button type="submit" class="btn btn-primary" title="Gravar">
+                <img src="/img/saveicon.png" style="height:30px" alt="Gravar" />
+            </button>
+            <a href="/categoria" class="btn btn-outline-secondary" title="Voltar à listagem">
+                <img src="/img/backicon.png" style="height:30px" alt="Voltar" />
+            </a>
+        </EditForm>
+    </div>
+</div>
+
+@code {
+    // Erro da última tentativa de gravar, mostrado no <Aviso> do topo.
+    private string? erro;
+
+    // O objeto que o formulário preenche. Começa vazio.
+    [SupplyParameterFromForm]
+    private Categoria Categoria { get; set; } = new();
+
+    // Mensagem de erro da imagem (tipo de ficheiro ou tamanho não aceites).
+    private string? erroImagem;
+
+    // Recebe o ficheiro escolhido (e.File é um IBrowserFile).
+    private async Task CarregaImagem(InputFileChangeEventArgs e)
+    {
+        erroImagem = Imagens.Valida(e.File.Name, e.File.Size);
+        if (erroImagem is not null)
+        {
+            return;
+        }
+
+        // Os bytes vão para Imagem (coluna varbinary) e o nome do ficheiro para UrlImagem.
+        // O ficheiro chega do browser como IBrowserFile; o serviço só precisa do conteúdo (um Stream).
+        await using var conteudo = e.File.OpenReadStream(Imagens.TamanhoMaximo);
+        Categoria.Imagem = await Imagens.LerBytesAsync(conteudo);
+        Categoria.UrlImagem = e.File.Name;
+    }
+
+    // Create: Add marca o objeto como novo; SaveChangesAsync faz o INSERT (com a imagem).
+    private async Task AddCategoria()
+    {
+        erro = null;
+        using var context = DbFactory.CreateDbContext();
+
+        // Nome repetido: avisa já, em vez de deixar a base de dados recusar (índice único).
+        if (await context.Categorias.AnyAsync(x => x.Nome == Categoria.Nome))
+        {
+            erro = $"Já existe uma categoria com o nome \"{Categoria.Nome}\".";
+            return;
+        }
+
+        context.Categorias.Add(Categoria);
+        try
+        {
+            await context.SaveChangesAsync();
+        }
+        catch (DbUpdateException)
+        {
+            // A base de dados recusou (índice único ou restrição CHECK).
+            erro = "Não foi possível gravar: a base de dados recusou os dados.";
+            return;
+        }
+
+        // Fica guardada no serviço IMensagensService; o <Aviso> da listagem mostra-a.
+        Mensagens.Sucesso("Categoria criada.");
+        NavigationManager.NavigateTo("/categoria");
+    }
+}

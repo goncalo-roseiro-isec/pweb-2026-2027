@@ -1,0 +1,13 @@
+@* A ligação "‹ Voltar à loja" no topo das páginas, com o mesmo aspeto em todas.
+   Uso: <Voltar />   ou   <Voltar Texto="Continuar a comprar" />   ou   <Voltar Href="produtos" Texto="Todos os produtos" /> *@
+<a class="voltar" href="@Href">
+    <Icone Nome="seta-esquerda" Tamanho="18" Titulo="Voltar" />
+    <span>@Texto</span>
+</a>
+
+@code {
+    // Para onde volta. "" é a Home.
+    [Parameter] public string Href { get; set; } = "";
+
+    [Parameter] public string Texto { get; set; } = "Voltar à loja";
+}

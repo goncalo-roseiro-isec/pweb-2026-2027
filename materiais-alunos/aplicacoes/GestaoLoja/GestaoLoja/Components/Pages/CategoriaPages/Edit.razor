@@ -1,0 +1,161 @@
+﻿@page "/categoria/edit"
+@* Do framework: o [Authorize] e o EF Core (IDbContextFactory, Include, ...) *@
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.EntityFrameworkCore
+@* Nosso: as entidades (já estão no _Imports.razor; o scaffolding repete-as) *@
+@using GestaoLoja.Entities
+@* Quem pode abrir: Admin ou Gestor (editar; quadro de permissões, secção 3.0) *@
+@attribute [Authorize(Roles = "Admin,Gestor")]
+@* Serviços do framework, pedidos ao contentor de injeção de dependências *@
+@inject IDbContextFactory<GestaoLoja.Data.ApplicationDbContext> DbFactory
+@inject NavigationManager NavigationManager
+@* Serviços nossos, pedidos pela interface (pasta Interfaces) *@
+@inject IImagensService Imagens
+@inject IMensagensService Mensagens
+
+<PageTitle>Editar categoria</PageTitle>
+
+<h1>Editar registo</h1>
+
+@* Erros desta página (por exemplo, nome repetido), a vermelho. *@
+<Aviso Erro="@erro" />
+
+<h4>Categoria</h4>
+<hr />
+@if (Categoria is null)
+{
+    <p><em>A carregar...</em></p>
+}
+else
+{
+    <div class="row">
+        <div class="col-md-4">
+            <EditForm method="post" Model="Categoria" OnValidSubmit="UpdateCategoria" FormName="edit" Enhance>
+                <DataAnnotationsValidator />
+                <ValidationSummary class="text-danger" role="alert" />
+                <input type="hidden" name="Categoria.Id" value="@Categoria.Id" />
+
+                @* A imagem atual, que veio da base de dados; muda logo que se escolhe outra. *@
+                <div class="mb-3">
+                    <img src="@Imagens.Src(Categoria.Imagem, Categoria.UrlImagem)" class="img-thumbnail"
+                         style="width:150px" title="@Categoria.UrlImagem" alt="Imagem da categoria" />
+                </div>
+
+                <div class="mb-3">
+                    <label for="nome" class="form-label">Nome:</label>
+                    <InputText id="nome" @bind-Value="Categoria.Nome" class="form-control" />
+                    <ValidationMessage For="() => Categoria.Nome" class="text-danger" />
+                </div>
+                <div class="mb-3">
+                    <label for="ordem" class="form-label">Ordem na listagem:</label>
+                    <InputNumber id="ordem" @bind-Value="Categoria.Ordem" class="form-control" />
+                    <ValidationMessage For="() => Categoria.Ordem" class="text-danger" />
+                </div>
+
+                @* Opcional: se não se escolher nada, a imagem atual mantém-se. *@
+                <div class="mb-3">
+                    <label for="imagem" class="form-label">Nova imagem:</label>
+                    <InputFile id="imagem" OnChange="CarregaImagem" accept=".png,.jpg,.jpeg" class="form-control" />
+                    <div class="text-danger">@erroImagem</div>
+                </div>
+
+                <button type="submit" class="btn btn-primary" title="Gravar">
+                    <img src="/img/saveicon.png" style="height:30px" alt="Gravar" />
+                </button>
+                <a href="/categoria" class="btn btn-outline-secondary" title="Voltar à listagem">
+                    <img src="/img/backicon.png" style="height:30px" alt="Voltar" />
+                </a>
+            </EditForm>
+        </div>
+    </div>
+}
+
+@code {
+    // Erro da última tentativa de gravar, mostrado no <Aviso> do topo.
+    private string? erro;
+
+    // O ?id=... do endereço (por exemplo /categoria/edit?id=3).
+    [SupplyParameterFromQuery]
+    private int Id { get; set; }
+
+    [SupplyParameterFromForm]
+    private Categoria? Categoria { get; set; }
+
+    // Mensagem de erro da imagem (tipo de ficheiro ou tamanho não aceites).
+    private string? erroImagem;
+
+    // Read: vai buscar à base de dados a categoria com este Id, já com a imagem (bytes).
+    protected override async Task OnInitializedAsync()
+    {
+        using var context = DbFactory.CreateDbContext();
+        Categoria ??= await context.Categorias.FirstOrDefaultAsync(m => m.Id == Id);
+
+        if (Categoria is null)
+        {
+            NavigationManager.NavigateTo("notfound");
+        }
+    }
+
+    // Recebe o ficheiro escolhido e substitui a imagem do objeto (ainda não grava).
+    private async Task CarregaImagem(InputFileChangeEventArgs e)
+    {
+        erroImagem = Imagens.Valida(e.File.Name, e.File.Size);
+        if (erroImagem is not null || Categoria is null)
+        {
+            return;
+        }
+
+        // O ficheiro chega do browser como IBrowserFile; o serviço só precisa do conteúdo (um Stream).
+        await using var conteudo = e.File.OpenReadStream(Imagens.TamanhoMaximo);
+        Categoria.Imagem = await Imagens.LerBytesAsync(conteudo);
+        Categoria.UrlImagem = e.File.Name;
+    }
+
+    // Update: Attach + Modified diz ao EF que o objeto existe e mudou; SaveChangesAsync faz o UPDATE.
+    private async Task UpdateCategoria()
+    {
+        erro = null;
+        using var context = DbFactory.CreateDbContext();
+
+        // Nome repetido: avisa já, em vez de deixar a base de dados recusar (índice único).
+        if (await context.Categorias.AnyAsync(x => x.Nome == Categoria!.Nome && x.Id != Categoria.Id))
+        {
+            erro = $"Já existe uma categoria com o nome \"{Categoria!.Nome}\".";
+            return;
+        }
+
+        context.Attach(Categoria!).State = EntityState.Modified;
+
+        try
+        {
+            await context.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Alguém apagou o registo entretanto?
+            if (!CategoriaExists(Categoria!.Id))
+            {
+                NavigationManager.NavigateTo("notfound");
+            }
+            else
+            {
+                throw;
+            }
+        }
+        catch (DbUpdateException)
+        {
+            // A base de dados recusou (índice único ou restrição CHECK).
+            erro = "Não foi possível gravar: a base de dados recusou os dados.";
+            return;
+        }
+
+        Mensagens.Sucesso("Categoria alterada.");
+        NavigationManager.NavigateTo("/categoria");
+    }
+
+    private bool CategoriaExists(int id)
+    {
+        using var context = DbFactory.CreateDbContext();
+        return context.Categorias.Any(e => e.Id == id);
+    }
+}

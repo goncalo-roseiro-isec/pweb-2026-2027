@@ -1,0 +1,121 @@
+@* A barra de topo da loja, igual na Web e no MAUI (por isso vive na RCLComum).
+   Três grupos: a marca (com a localização), a loja (Carrinho e Favoritos, com contador)
+   e a conta (Entrar e Registar, com aspeto de botão).
+   No telemóvel só se veem os ícones (os textos escondem-se no CSS).
+   Os contadores atualizam-se sozinhos: a barra ouve o evento Mudou dos dois estados.
+   Aula B: com sessão iniciada, a conta mostra "Olá, Ana" e Sair. O TopBar não sabe como cada app
+   guarda a sessão (cookie na Web, SecureStorage no MAUI): o <AuthorizeView> pergunta "há alguém?"
+   ao estado de autenticação, e o Sair é pedido à ISessaoUtilizador, que cada app implementa. *@
+@using System.Globalization
+@implements IDisposable
+@inject ICarrinhoEstado Carrinho
+@inject IFavoritosEstado Favoritos
+@inject ISessaoUtilizador Sessao
+@inject INotificacoes Notificacoes
+
+<header class="topbar">
+    @* 1. A marca: logótipo e nome (voltam à Home), e a localização da loja, mais discreta. *@
+    <a class="topbar-marca" href="">
+        <img class="topbar-logo" src="@Recursos.Marca.Logotipo" alt="" />
+        <span>@Loja.Nome</span>
+    </a>
+    <span class="topbar-local">
+        <Icone Nome="localizacao" Tamanho="18" />
+        <span>@Loja.Localidade</span>
+    </span>
+
+    @* 2. A loja: carrinho e favoritos, com contador. *@
+    <nav class="topbar-grupo">
+        <a class="topbar-acao" href="carrinho">
+            <Icone Nome="carrinho" />
+            <span class="topbar-texto">Carrinho</span>
+            @if (Carrinho.Total > 0)
+            {
+                <span class="topbar-contador">@Carrinho.Total</span>
+                @* O valor do carrinho, ao lado do contador (só quando já se sabem os preços). *@
+                @if (Carrinho.Valor is decimal valor)
+                {
+                    <span class="topbar-valor">@valor.ToString("0.00", Portugues) €</span>
+                }
+            }
+        </a>
+        <a class="topbar-acao" href="favoritos">
+            <Icone Nome="coracao" />
+            <span class="topbar-texto">Favoritos</span>
+            @if (Favoritos.Total > 0)
+            {
+                <span class="topbar-contador">@Favoritos.Total</span>
+            }
+        </a>
+    </nav>
+
+    @* 3. A conta: separada por uma linha, com aspeto de botão.
+       <AuthorizeView>: mostra <Authorized> a quem tem sessão, <NotAuthorized> a quem não tem.
+       Lá dentro, "context.User" é o utilizador (o nome vem das claims). *@
+    <nav class="topbar-grupo topbar-conta">
+        <AuthorizeView>
+            <Authorized>
+                @* Aula C: as encomendas de quem tem sessão. *@
+                <a class="topbar-ola" href="encomendas" title="As minhas encomendas">
+                    <Icone Nome="encomendas" Tamanho="20" />
+                    <span class="topbar-texto">Encomendas</span>
+                </a>
+                @* "Olá, Ana" leva à página A minha conta (B.9). *@
+                <a class="topbar-ola" href="conta/perfil" title="A minha conta">
+                    <Icone Nome="utilizador" Tamanho="20" />
+                    <span class="topbar-texto">Olá, @Identidade.PrimeiroNome(context.User)</span>
+                </a>
+                <button type="button" class="topbar-botao topbar-entrar" @onclick="SairAsync">
+                    <Icone Nome="sair" Tamanho="20" />
+                    <span class="topbar-texto">Sair</span>
+                </button>
+            </Authorized>
+            <NotAuthorized>
+                <a class="topbar-botao topbar-entrar" href="conta/entrar">
+                    <Icone Nome="entrar" Tamanho="20" />
+                    <span class="topbar-texto">Entrar</span>
+                </a>
+                <a class="topbar-botao topbar-registar" href="conta/registar">
+                    <Icone Nome="registar" Tamanho="20" />
+                    <span class="topbar-texto">Registar</span>
+                </a>
+            </NotAuthorized>
+        </AuthorizeView>
+    </nav>
+</header>
+
+@code {
+    private static readonly CultureInfo Portugues = CultureInfo.GetCultureInfo("pt-PT");
+
+    // No arranque: começa a ouvir e lê o que estava guardado (no dispositivo ou, com sessão, na conta).
+    protected override async Task OnInitializedAsync()
+    {
+        Carrinho.Mudou += Atualizar;
+        Favoritos.Mudou += Atualizar;
+        await Task.WhenAll(Carrinho.CarregarAsync(), Favoritos.CarregarAsync());
+        MostrarAvisos();
+    }
+
+    private void Atualizar() => _ = InvokeAsync(() =>
+    {
+        MostrarAvisos();
+        StateHasChanged();
+    });
+
+    // Aula B: os avisos do carrinho (por exemplo, da reconciliação ao entrar) aparecem como notificações.
+    // O TopBar está em todas as páginas: é o sítio certo para os mostrar, uma só vez.
+    private void MostrarAvisos()
+    {
+        foreach (var aviso in Carrinho.RetirarAvisos())
+            Notificacoes.Aviso(aviso);
+    }
+
+    // Web: vai a /conta/sair (apaga o cookie). MAUI: apaga o SecureStorage. O TopBar não precisa de saber.
+    private Task SairAsync() => Sessao.SairAsync();
+
+    public void Dispose()
+    {
+        Carrinho.Mudou -= Atualizar;
+        Favoritos.Mudou -= Atualizar;
+    }
+}

@@ -1,0 +1,107 @@
+@using System.Globalization
+@* O modal do BotaoCarrinho: escolher a quantidade (1 até ao stock) e confirmar.
+   Se o produto já estiver no carrinho:
+   - começa na quantidade que lá está e o botão diz "Atualizar";
+   - a quantidade pode descer até 0 (e o botão passa a "Remover");
+   - aparece também o botão "Remover do carrinho", à esquerda. *@
+@inject ICarrinhoEstado Carrinho
+@inject INotificacoes Notificacoes
+
+<Modal Titulo="@Produto.Nome" Aberto="Aberto" AoFechar="AoFechar">
+    <ChildContent>
+        <div class="adicionar">
+            <div class="adicionar-imagem">
+                <ImagemProduto Imagem="Produto.Imagem" Alt="@Produto.Nome" />
+            </div>
+            <div>
+                <p><Preco Valor="Produto.Preco" Unidade="@Produto.ModoEntrega?.Nome" /></p>
+                @if (jaTem > 0)
+                {
+                    <p class="text-muted">Já tens @jaTem no carrinho.</p>
+                }
+                @* Mínimo 0 só se já estiver no carrinho: pôr 0 é tirá-lo de lá. *@
+                <SeletorQuantidade @bind-Valor="quantidade" Minimo="@(jaTem > 0 ? 0 : 1)" Maximo="maximo" />
+                @if (quantidade == 0)
+                {
+                    <p class="adicionar-subtotal text-danger">Vai sair do carrinho.</p>
+                }
+                else
+                {
+                    <p class="adicionar-subtotal">Subtotal: @((Produto.Preco * quantidade).ToString("0.00", Portugues)) €</p>
+                }
+                <p class="small text-muted">Temos @maximo @(Produto.ModoEntrega?.Nome ?? "unidades") em stock.</p>
+            </div>
+        </div>
+    </ChildContent>
+    <Rodape>
+        @if (jaTem > 0)
+        {
+            @* me-auto (Bootstrap): empurra este botão para a esquerda, longe dos outros dois. *@
+            <button type="button" class="btn btn-outline-danger me-auto d-inline-flex align-items-center gap-1"
+                    @onclick="RemoverAsync">
+                <Icone Nome="lixo" Tamanho="18" /> Remover do carrinho
+            </button>
+        }
+        <button type="button" class="btn btn-secondary" @onclick="AoFechar">Cancelar</button>
+        @if (quantidade == 0)
+        {
+            <button type="button" class="btn btn-danger" @onclick="RemoverAsync">Remover</button>
+        }
+        else
+        {
+            <button type="button" class="btn btn-primary" @onclick="ConfirmarAsync">@(jaTem > 0 ? "Atualizar" : "Adicionar")</button>
+        }
+    </Rodape>
+</Modal>
+
+@code {
+    [Parameter, EditorRequired] public ProdutoDto Produto { get; set; } = default!;
+    [Parameter] public bool Aberto { get; set; }
+    [Parameter] public EventCallback AoFechar { get; set; }
+
+    private static readonly CultureInfo Portugues = CultureInfo.GetCultureInfo("pt-PT");
+
+    private int quantidade = 1;
+    private int jaTem;
+    private int maximo;
+    private bool estavaAberto;
+
+    // Cada vez que o modal ABRE: vê o que já está no carrinho e o stock.
+    protected override void OnParametersSet()
+    {
+        if (Aberto && !estavaAberto)
+        {
+            jaTem = Carrinho.QuantidadeDe(Produto.Id);
+            maximo = ICarrinhoEstado.Maximo(Produto);
+            // Já no carrinho: começa no que lá está (sem passar o stock; se esgotou, fica a 0).
+            // Ainda não está: começa em 1.
+            quantidade = jaTem > 0 ? Math.Clamp(jaTem, 0, maximo) : 1;
+        }
+        estavaAberto = Aberto;
+    }
+
+    private async Task ConfirmarAsync()
+    {
+        var resultado = await Carrinho.DefinirAsync(Produto, quantidade);
+        if (!resultado.Sucesso)
+        {
+            Notificacoes.Erro(resultado.Mensagem!);
+            return;
+        }
+
+        var unidade = Produto.ModoEntrega?.Nome ?? "un.";
+        Notificacoes.Sucesso(jaTem > 0
+            ? $"Carrinho atualizado: {quantidade} {unidade} de {Produto.Nome}."
+            : $"{Produto.Nome} no carrinho ({quantidade} {unidade}).");
+        await AoFechar.InvokeAsync();
+    }
+
+    // Tirar o produto do carrinho (botão "Remover do carrinho" ou quantidade 0).
+    private async Task RemoverAsync()
+    {
+        await Carrinho.RemoverAsync(Produto.Id);
+        Notificacoes.Sucesso($"{Produto.Nome} saiu do carrinho.");
+        await AoFechar.InvokeAsync();
+    }
+}
+

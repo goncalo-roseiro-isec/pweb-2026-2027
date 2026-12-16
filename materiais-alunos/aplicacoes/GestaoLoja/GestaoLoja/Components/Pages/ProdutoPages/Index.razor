@@ -1,0 +1,118 @@
+﻿@page "/produtos"
+@* Do framework: o [Authorize], o EF Core (IDbContextFactory, ...) e a QuickGrid *@
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.AspNetCore.Components.QuickGrid
+@* Nossos: as entidades e o contexto (já estão no _Imports.razor; o scaffolding repete-os) *@
+@using GestaoLoja.Entities
+@using GestaoLoja.Data
+@* Quem pode abrir: Admin ou Gestor (listar; quadro de permissões, secção 3.0) *@
+@attribute [Authorize(Roles = "Admin,Gestor")]
+@* O Blazor chama o DisposeAsync quando se sai da página: liberta o contexto *@
+@implements IAsyncDisposable
+@* Serviços do framework, pedidos ao contentor de injeção de dependências *@
+@inject IDbContextFactory<GestaoLoja.Data.ApplicationDbContext> DbFactory
+@* Serviços nossos, pedidos pela interface (pasta Interfaces) *@
+@inject IImagensService Imagens
+
+<PageTitle>Produtos</PageTitle>
+
+<h1>Listagem de Produtos</h1>
+
+@* Mensagem da última operação (por exemplo, "Produto criado."), verde ou vermelha. *@
+<Aviso />
+
+<p>
+    <a href="produtos/create" title="Novo produto">
+        <img src="/img/novo.png" style="height:50px" alt="Novo produto" />
+    </a>
+</p>
+
+@* Pesquisa pelo nome: escreve-se e carrega-se em Enter (ou sai-se da caixa). *@
+<div class="mb-2" style="max-width:320px">
+    <input type="search" class="form-control" placeholder="Pesquisar pelo nome..."
+           @bind="pesquisa" @bind:after="AplicaPesquisa" />
+</div>
+
+@* Items: a consulta. Pagination: a QuickGrid só pede à base de dados a página que mostra. *@
+<QuickGrid Class="table" Items="produtos" Pagination="paginacao">
+    <TemplateColumn Context="produto">
+        <img src="@Imagens.Src(produto.Imagem, produto.UrlImagem)" class="img-thumbnail"
+             style="width:100px" alt="@produto.Nome" />
+    </TemplateColumn>
+    <PropertyColumn Property="produto => produto.Nome" Title="Nome" Sortable="true" />
+    <PropertyColumn Property="produto => produto.Detalhe" Title="Detalhe" />
+    <PropertyColumn Property="produto => produto.Preco" Title="Preço" Format="N2" Sortable="true" />
+    <PropertyColumn Property="produto => produto.TaxaIva" Title="IVA %" Sortable="true" />
+    <PropertyColumn Property="produto => produto.EmStock" Title="Stock" Format="N2" Sortable="true" />
+    @* produto.categoria é a navegação: só vem preenchida por causa do Include (ver @code). *@
+    <PropertyColumn Property="produto => produto.categoria.Nome" Title="Categoria" Sortable="true" />
+
+    <TemplateColumn Context="produto">
+        <a href="@($"produtos/edit?id={produto.Id}")" title="Editar">
+            <img src="/img/editicon.png" style="height:30px" alt="Editar" />
+        </a>
+        <a href="@($"produtos/details?id={produto.Id}")" title="Detalhes">
+            <img src="/img/detailsicon.png" style="height:30px" alt="Detalhes" />
+        </a>
+        <a href="@($"produtos/delete?id={produto.Id}")" title="Apagar">
+            <img src="/img/deleteicon.png" style="height:30px" alt="Apagar" />
+        </a>
+    </TemplateColumn>
+</QuickGrid>
+
+<div class="d-flex align-items-center gap-2 mb-2">
+    Produtos por página:
+    <select @bind="paginacao.ItemsPerPage" @bind:after="VoltaAoInicio">
+        <option>5</option>
+        <option>10</option>
+        <option>15</option>
+    </select>
+</div>
+<Paginator State="paginacao" />
+
+@code {
+    // Um contexto para toda a vida da página: a QuickGrid usa-o sempre que consulta.
+    private ApplicationDbContext context = default!;
+
+    // A consulta que a QuickGrid executa. Muda quando se pesquisa.
+    private IQueryable<Produto> produtos = default!;
+
+    // O texto da caixa de pesquisa.
+    private string pesquisa = "";
+
+    // O estado da paginação: quantos por página e em que página estamos.
+    private PaginationState paginacao = new() { ItemsPerPage = 5 };
+
+    protected override void OnInitialized()
+    {
+        context = DbFactory.CreateDbContext();
+        MontaConsulta();
+    }
+
+    // Monta a consulta. Ainda não vai à base de dados: quem a executa é a QuickGrid.
+    private void MontaConsulta()
+    {
+        // Include: junta a categoria de cada produto (JOIN no SQL), para a coluna Categoria.
+        IQueryable<Produto> consulta = context.Produtos.Include(p => p.categoria);
+
+        if (!string.IsNullOrWhiteSpace(pesquisa))
+        {
+            // Contains passa a LIKE '%texto%' no SQL.
+            consulta = consulta.Where(p => p.Nome!.Contains(pesquisa));
+        }
+
+        produtos = consulta.OrderBy(p => p.Nome);
+    }
+
+    private async Task AplicaPesquisa()
+    {
+        MontaConsulta();
+        await VoltaAoInicio();
+    }
+
+    // Volta à primeira página (a página atual pode deixar de existir).
+    private Task VoltaAoInicio() => paginacao.SetCurrentPageIndexAsync(0);
+
+    public async ValueTask DisposeAsync() => await context.DisposeAsync();
+}

@@ -1,0 +1,13 @@
+@* O botão ⓘ de um cartão: abre o detalhe rápido do produto num modal.
+   Cada botão tem o seu modal (estado "aberto" guardado aqui); o modal só é desenhado quando está aberto. *@
+<button type="button" class="botao-redondo" title="Ver detalhes" @onclick="() => aberto = true">
+    <Icone Nome="info" Titulo="Ver detalhes" />
+</button>
+
+<ModalDetalheProduto Produto="Produto" Aberto="aberto" AoFechar="() => aberto = false" />
+
+@code {
+    [Parameter, EditorRequired] public ProdutoDto Produto { get; set; } = default!;
+
+    private bool aberto;
+}

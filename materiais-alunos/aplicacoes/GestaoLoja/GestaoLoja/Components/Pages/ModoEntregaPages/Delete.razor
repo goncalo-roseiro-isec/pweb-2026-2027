@@ -1,0 +1,97 @@
+﻿@page "/modoentregas/delete"
+@* Do framework: o [Authorize] e o EF Core (IDbContextFactory, Include, ...) *@
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.EntityFrameworkCore
+@* Nosso: as entidades (já estão no _Imports.razor; o scaffolding repete-as) *@
+@using GestaoLoja.Entities
+@* Quem pode abrir: Admin ou Gestor (apagar; quadro de permissões, secção 3.0) *@
+@attribute [Authorize(Roles = "Admin,Gestor")]
+@* Serviços do framework, pedidos ao contentor de injeção de dependências *@
+@inject IDbContextFactory<GestaoLoja.Data.ApplicationDbContext> DbFactory
+@inject NavigationManager NavigationManager
+@* Serviços nossos, pedidos pela interface (pasta Interfaces) *@
+@inject IMensagensService Mensagens
+
+<PageTitle>Apagar</PageTitle>
+
+<h1>Apagar registo</h1>
+
+<h3>Tem a certeza de que quer apagar este registo?</h3>
+<div>
+    <h4>Modo de Disponibilização</h4>
+    <hr />
+    @if (modoentrega is null)
+    {
+        <p><em>A carregar...</em></p>
+    }
+    else
+    {
+        <dl class="row">
+            <dt class="col-sm-2">Nome</dt>
+            <dd class="col-sm-10">@modoentrega.Nome</dd>
+            <dt class="col-sm-2">Detalhe</dt>
+            <dd class="col-sm-10">@modoentrega.Detalhe</dd>
+        </dl>
+
+        @if (nProdutos > 0)
+        {
+            <p class="text-warning">
+                Há @nProdutos produto(s) com este modo. Não são apagados: ficam sem modo de entrega.
+            </p>
+        }
+
+        <EditForm method="post" Model="modoentrega" OnValidSubmit="DeleteModoEntrega" FormName="delete" Enhance>
+            <button type="submit" class="btn btn-danger" title="Apagar">
+                <img src="/img/deleteicon.png" style="height:30px" alt="Apagar" />
+            </button> |
+            <a href="/modoentregas" class="btn btn-outline-secondary" title="Voltar à listagem">
+                <img src="/img/backicon.png" style="height:30px" alt="Voltar" />
+            </a>
+        </EditForm>
+    }
+</div>
+
+@code {
+    private ModoEntrega? modoentrega;
+
+    // Quantos produtos usam este modo de entrega.
+    private int nProdutos;
+
+    [SupplyParameterFromQuery]
+    private int Id { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        using var context = DbFactory.CreateDbContext();
+        modoentrega = await context.ModosEntrega.FirstOrDefaultAsync(m => m.Id == Id);
+
+        if (modoentrega is null)
+        {
+            NavigationManager.NavigateTo("notfound");
+            return;
+        }
+
+        nProdutos = await context.Produtos.CountAsync(p => p.ModoEntregaId == Id);
+    }
+
+    // Delete. A relação com Produto é opcional e, na base de dados, não tem cascata.
+    // Por isso carrega-se o modo de entrega COM os seus produtos (Include): ao apagar,
+    // o EF põe ModoEntregaId = NULL nesses produtos e só depois faz o DELETE.
+    // Sem o Include, o SQL Server recusava o DELETE (conflito com a chave estrangeira).
+    private async Task DeleteModoEntrega()
+    {
+        using var context = DbFactory.CreateDbContext();
+        var aApagar = await context.ModosEntrega
+            .Include(m => m.produtos)
+            .FirstOrDefaultAsync(m => m.Id == Id);
+
+        if (aApagar is not null)
+        {
+            context.ModosEntrega.Remove(aApagar);
+            await context.SaveChangesAsync();
+        }
+
+        Mensagens.Sucesso("Modo de disponibilização apagado.");
+        NavigationManager.NavigateTo("/modoentregas");
+    }
+}

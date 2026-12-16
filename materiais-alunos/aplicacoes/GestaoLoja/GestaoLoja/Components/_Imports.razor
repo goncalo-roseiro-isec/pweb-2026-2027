@@ -1,0 +1,21 @@
+﻿@using System.Net.Http
+@using System.Net.Http.Json
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.AspNetCore.Components.Routing
+@using Microsoft.AspNetCore.Components.Web
+@using static Microsoft.AspNetCore.Components.Web.RenderMode
+@using Microsoft.AspNetCore.Components.Web.Virtualization
+@using Microsoft.JSInterop
+@using GestaoLoja
+@using GestaoLoja.Components
+
+@* As nossas classes: o contexto e o utilizador (Data) e as entidades (Entities). *@
+@using GestaoLoja.Data
+@using GestaoLoja.Entities
+
+@* Os nossos serviços (IImagensService, IMensagensService) e componentes partilhados (Aviso, Confirmacao). *@
+@* Os contratos dos nossos serviços (IImagensService, IMensagensService), que as páginas pedem com @inject.
+   O namespace das classes (GestaoLoja.Services) fica de fora de propósito: só o Program.cs as conhece. *@
+@using GestaoLoja.Interfaces
+@using GestaoLoja.Components.Shared

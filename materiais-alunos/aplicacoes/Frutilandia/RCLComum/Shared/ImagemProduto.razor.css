@@ -1,0 +1,6 @@
+.imagem-produto {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;   /* a imagem cabe toda, sem ser cortada nem deformada */
+}

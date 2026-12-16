@@ -1,0 +1,167 @@
+﻿@page "/Account/Register"
+
+@using System.ComponentModel.DataAnnotations
+@using System.Text
+@using System.Text.Encodings.Web
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.AspNetCore.WebUtilities
+@using GestaoLoja.Data
+
+@inject UserManager<ApplicationUser> UserManager
+@inject IUserStore<ApplicationUser> UserStore
+@inject SignInManager<ApplicationUser> SignInManager
+@inject IEmailSender<ApplicationUser> EmailSender
+@inject ILogger<Register> Logger
+@inject NavigationManager NavigationManager
+@inject IdentityRedirectManager RedirectManager
+
+<PageTitle>Criar conta · Gestão de Loja</PageTitle>
+
+@* Ficha 8: em português, num cartão centrado, sem a coluna "Use another service". *@
+<div class="row justify-content-center mt-4">
+    <div class="col-md-7 col-lg-5">
+        <div class="card shadow-sm">
+            <div class="card-body p-4">
+                <h1 class="h3 mb-1">Criar conta de funcionário</h1>
+                <p class="text-muted">A conta fica pendente até o administrador a aprovar.</p>
+
+                <StatusMessage Message="@Message" />
+                <EditForm Model="Input" asp-route-returnUrl="@ReturnUrl" method="post" OnValidSubmit="RegisterUser" FormName="register">
+                    <DataAnnotationsValidator />
+                    @* O nome e o apelido, para o administrador saber quem está a pedir acesso. *@
+                    <div class="row g-2">
+                        <div class="col-sm-6 mb-3">
+                            <div class="form-floating">
+                                <InputText id="nome" @bind-Value="Input.Nome" class="form-control" aria-required="true" placeholder="Nome" />
+                                <label for="nome">Nome</label>
+                            </div>
+                            <ValidationMessage For="() => Input.Nome" class="text-danger" />
+                        </div>
+                        <div class="col-sm-6 mb-3">
+                            <div class="form-floating">
+                                <InputText id="apelido" @bind-Value="Input.Apelido" class="form-control" aria-required="true" placeholder="Apelido" />
+                                <label for="apelido">Apelido</label>
+                            </div>
+                            <ValidationMessage For="() => Input.Apelido" class="text-danger" />
+                        </div>
+                    </div>
+                    <div class="form-floating mb-3">
+                        <InputText id="email" @bind-Value="Input.Email" class="form-control" autocomplete="username" aria-required="true" placeholder="nome@exemplo.pt" />
+                        <label for="email">Email</label>
+                        <ValidationMessage For="() => Input.Email" class="text-danger" />
+                    </div>
+                    <div class="form-floating mb-3">
+                        <InputText id="password" type="password" @bind-Value="Input.Password" class="form-control" autocomplete="new-password" aria-required="true" placeholder="palavra-passe" />
+                        <label for="password">Palavra-passe</label>
+                        <ValidationMessage For="() => Input.Password" class="text-danger" />
+                    </div>
+                    <div class="form-floating mb-2">
+                        <InputText id="confirmar" type="password" @bind-Value="Input.ConfirmPassword" class="form-control" autocomplete="new-password" aria-required="true" placeholder="palavra-passe" />
+                        <label for="confirmar">Confirmar a palavra-passe</label>
+                        <ValidationMessage For="() => Input.ConfirmPassword" class="text-danger" />
+                    </div>
+                    <p class="small text-muted mb-3">Pelo menos 6 caracteres, com maiúscula, minúscula, algarismo e símbolo (por exemplo Teste.123).</p>
+                    <button type="submit" class="w-100 btn btn-lg btn-primary">Criar conta</button>
+                </EditForm>
+
+                <hr />
+                <p class="mb-0 text-center">Já tem conta? <a href="Account/Login">Entrar</a></p>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private IEnumerable<IdentityError>? identityErrors;
+
+    [SupplyParameterFromForm]
+    private InputModel Input { get; set; } = new();
+
+    [SupplyParameterFromQuery]
+    private string? ReturnUrl { get; set; }
+
+    // Ficha 8: o pedido HTTP, para o RedirectToWithStatus guardar a mensagem para a página de login.
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    private string? Message => identityErrors is null ? null : $"Erro: {string.Join(" ", identityErrors.Select(error => error.Description))}";
+
+    public async Task RegisterUser(EditContext editContext)
+    {
+        var user = CreateUser();
+
+        // Ficha 8: quem se regista aqui é um funcionário. O Estado começa em Pendente
+        // (é o valor por omissão da classe ApplicationUser): só entra depois de o Admin aprovar.
+        user.Nome = Input.Nome.Trim();
+        user.Apelido = Input.Apelido.Trim();
+
+        await UserStore.SetUserNameAsync(user, Input.Email, CancellationToken.None);
+        var emailStore = GetEmailStore();
+        await emailStore.SetEmailAsync(user, Input.Email, CancellationToken.None);
+        var result = await UserManager.CreateAsync(user, Input.Password);
+
+        if (!result.Succeeded)
+        {
+            identityErrors = result.Errors;
+            return;
+        }
+
+        Logger.LogInformation("User created a new account with password.");
+
+        // Ficha 8: o role dos funcionários. (Os clientes registam-se na FrutiLândia, pela API.)
+        await UserManager.AddToRoleAsync(user, "Gestor");
+
+        // Ficha 8: NÃO entra logo (o template fazia SignInAsync aqui). A conta está Pendente:
+        // volta à página de login, com a mensagem a explicar o que falta.
+        // (O envio do email de confirmação do template também saiu: não há serviço de email.)
+        RedirectManager.RedirectToWithStatus("Account/Login",
+            "Conta criada. Fica pendente até o administrador a aprovar; depois já pode entrar.", HttpContext);
+    }
+
+    private ApplicationUser CreateUser()
+    {
+        try
+        {
+            return Activator.CreateInstance<ApplicationUser>();
+        }
+        catch
+        {
+            throw new InvalidOperationException($"Can't create an instance of '{nameof(ApplicationUser)}'. " +
+                $"Ensure that '{nameof(ApplicationUser)}' is not an abstract class and has a parameterless constructor.");
+        }
+    }
+
+    private IUserEmailStore<ApplicationUser> GetEmailStore()
+    {
+        if (!UserManager.SupportsUserEmail)
+        {
+            throw new NotSupportedException("The default UI requires a user store with email support.");
+        }
+        return (IUserEmailStore<ApplicationUser>)UserStore;
+    }
+
+    private sealed class InputModel
+    {
+        // Ficha 8: nome e apelido obrigatórios (as mesmas regras do ApplicationUser).
+        [Required(ErrorMessage = "O nome é obrigatório.")]
+        [StringLength(100)]
+        public string Nome { get; set; } = "";
+
+        [Required(ErrorMessage = "O apelido é obrigatório.")]
+        [StringLength(100)]
+        public string Apelido { get; set; } = "";
+
+        [Required(ErrorMessage = "Escreva o email.")]
+        [EmailAddress(ErrorMessage = "O email não é válido.")]
+        public string Email { get; set; } = "";
+
+        [Required(ErrorMessage = "Escreva a palavra-passe.")]
+        [StringLength(100, ErrorMessage = "A palavra-passe tem de ter entre {2} e {1} caracteres.", MinimumLength = 6)]
+        [DataType(DataType.Password)]
+        public string Password { get; set; } = "";
+
+        [DataType(DataType.Password)]
+        [Compare("Password", ErrorMessage = "As duas palavras-passe não são iguais.")]
+        public string ConfirmPassword { get; set; } = "";
+    }
+}

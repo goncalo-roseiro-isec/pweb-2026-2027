@@ -1,0 +1,106 @@
+@page "/conta/entrar"
+@* Entrar, na versão Web (B.6). Esta página NÃO é interativa: o App.razor não lhe dá @rendermode.
+   Porquê? No fim, o ProdutosBlazor tem de criar um cookie, e um cookie só se cria na RESPOSTA
+   a um pedido HTTP. Numa página interativa, o clique em "Entrar" viajava pelo SignalR (uma ligação
+   que fica aberta), onde não há resposta HTTP. Aqui, o formulário faz um POST normal, como as páginas
+   /Account da Gestão de Loja, e a resposta a esse POST leva o cookie.
+   (No MAUI não há cookies: a página Entrar de lá é interativa e guarda os tokens no SecureStorage.) *@
+@using Microsoft.AspNetCore.Authentication
+@using Microsoft.AspNetCore.Authentication.Cookies
+@using ProdutosBlazor.Sessao
+@inject IAutenticacaoApi Autenticacao
+@inject ArmazemSessoes Armazem
+@inject NavigationManager Navegacao
+
+<PageTitle>Entrar · FrutiLândia</PageTitle>
+
+<CartaoConta Titulo="Entrar" Subtitulo="Com a tua conta, os favoritos e o carrinho acompanham-te em todos os dispositivos.">
+    @* FormName: o nome do formulário. É por ele que o Blazor sabe a que formulário pertence o POST. *@
+    <EditForm Model="Dados" FormName="entrar" OnValidSubmit="EntrarAsync" method="post">
+        <DataAnnotationsValidator />
+
+        @if (erro is not null)
+        {
+            <div class="alert alert-danger" role="alert">@erro</div>
+        }
+        else if (Conta == "criada")
+        {
+            @* Vem da página Registar (?conta=criada). *@
+            <div class="alert alert-success" role="status">Conta criada. Já podes entrar.</div>
+        }
+
+        <div class="mb-3">
+            <label for="email" class="form-label">Email</label>
+            <InputText id="email" @bind-Value="Dados.Email" class="form-control" autocomplete="username" />
+            <ValidationMessage For="() => Dados.Email" class="text-danger" />
+        </div>
+
+        <div class="mb-3">
+            <label for="password" class="form-label">Palavra-passe</label>
+            <InputText id="password" type="password" @bind-Value="Dados.Password" class="form-control" autocomplete="current-password" />
+            <ValidationMessage For="() => Dados.Password" class="text-danger" />
+        </div>
+
+        <button type="submit" class="btn btn-primary w-100">Entrar</button>
+    </EditForm>
+
+    <p class="mt-3 mb-0 text-center">Ainda não tens conta? <a href="conta/registar">Regista-te</a></p>
+</CartaoConta>
+
+@code {
+    // O pedido HTTP que está a ser respondido. Só existe porque a página não é interativa.
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+
+    // Os valores do formulário quando o browser faz o POST com FormName "entrar".
+    [SupplyParameterFromForm] private EntrarDto Dados { get; set; } = new();
+
+    // Para onde voltar depois de entrar (por exemplo, ?voltar=conta/perfil).
+    [SupplyParameterFromQuery(Name = "voltar")] private string? Voltar { get; set; }
+
+    // "criada" quando se chega aqui depois de criar a conta (página Registar).
+    [SupplyParameterFromQuery(Name = "conta")] private string? Conta { get; set; }
+
+    private string? erro;
+
+    protected override void OnInitialized()
+    {
+        // Chegou-se aqui por um link numa página interativa (o "Entrar" do topo): a página está a ser
+        // desenhada pelo SignalR e não há HttpContext. Pede-se ao browser para a carregar outra vez,
+        // com um pedido HTTP normal. (É o mesmo truque do AccountLayout da Gestão de Loja.)
+        if (HttpContext is null)
+            Navegacao.Refresh(forceReload: true);
+    }
+
+    private async Task EntrarAsync()
+    {
+        // 1. A API confirma o email e a palavra-passe e devolve os tokens.
+        Dados.Aplicacao = "Web";
+        var resultado = await Autenticacao.EntrarAsync(Dados);
+        if (!resultado.Sucesso)
+        {
+            erro = resultado.Mensagem;
+            return;
+        }
+        var sessao = resultado.Dados!;
+
+        // 2. Os tokens ficam no cofre, na memória deste servidor. O browser nunca os recebe.
+        var numero = Armazem.Criar(sessao);
+
+        // 3. O cookie: leva só o número da gaveta e os dados para o "Olá, Ana".
+        //    O ASP.NET Core cifra-o; e é HttpOnly (Program.cs): o JavaScript do browser não o consegue ler.
+        //    IsPersistent: sobrevive a fechar o browser (até ExpireTimeSpan, 7 dias, como o refresh token).
+        var utilizador = Identidade.De(sessao.Utilizador, CookieAuthenticationDefaults.AuthenticationScheme, numero);
+        await HttpContext!.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, utilizador,
+            new AuthenticationProperties { IsPersistent = true });
+
+        // 4. Volta para onde estava. Numa página não interativa, o NavigateTo vira um redirect HTTP:
+        //    o browser carrega a página nova, já com o cookie, e a ligação SignalR nasce com o cliente lá dentro.
+        Navegacao.NavigateTo(DestinoSeguro());
+    }
+
+    // Só endereços desta loja: um "?voltar=https://loja-falsa.com" não pode levar o cliente para fora.
+    private string DestinoSeguro() =>
+        string.IsNullOrEmpty(Voltar) || Voltar.Contains(':') || Voltar.StartsWith("//")
+            ? ""
+            : Voltar.TrimStart('/');
+}

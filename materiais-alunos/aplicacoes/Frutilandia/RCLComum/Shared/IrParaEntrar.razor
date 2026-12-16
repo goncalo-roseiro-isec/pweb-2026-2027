@@ -1,0 +1,13 @@
+@* Mostrado pelo Routes.razor (AuthorizeRouteView) quando alguém sem sessão abre uma página
+   com @attribute [Authorize] (por exemplo, o Perfil). Manda para a página Entrar, e guarda
+   no endereço onde estava (?voltar=perfil), para lá voltar depois de entrar. *@
+@inject NavigationManager Navegacao
+
+@code {
+    protected override void OnInitialized()
+    {
+        // "https://localhost:7177/conta/perfil" → "conta/perfil"
+        var aqui = Navegacao.ToBaseRelativePath(Navegacao.Uri);
+        Navegacao.NavigateTo($"conta/entrar?voltar={Uri.EscapeDataString(aqui)}");
+    }
+}

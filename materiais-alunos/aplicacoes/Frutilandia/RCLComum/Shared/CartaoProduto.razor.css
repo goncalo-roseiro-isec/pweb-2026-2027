@@ -1,0 +1,61 @@
+.cartao-produto {
+    position: relative;          /* os elementos "absolute" (♡, Esgotado) ficam presos ao cartão */
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    height: 100%;
+    padding: 0.75rem;
+    border-radius: 0.75rem;
+    background-color: #fff;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+}
+
+/* O ♡ no canto superior direito. */
+.cartao-produto-favorito {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+    z-index: 1;
+}
+
+/* O nome e, por baixo, o preço. A margem à direita deixa espaço para o ♡. */
+.cartao-produto-topo {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    padding-right: 2.75rem;
+}
+
+.cartao-produto-nome {
+    font-weight: 700;
+}
+
+.cartao-produto-imagem {
+    display: block;
+    height: 8rem;
+}
+
+/* ⓘ e carrinho, centrados na base do cartão. */
+.cartao-produto-botoes {
+    display: flex;
+    justify-content: center;
+    gap: 0.75rem;
+    margin-top: auto;            /* encosta os botões ao fundo do cartão */
+}
+
+/* Esgotado: a imagem fica desbotada e aparece a etiqueta. */
+.indisponivel .cartao-produto-imagem {
+    opacity: 0.45;
+}
+
+.cartao-produto-aviso {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%) rotate(-12deg);
+    padding: 0.2rem 0.75rem;
+    border-radius: 0.3rem;
+    background-color: var(--cor-erro);
+    color: #fff;
+    font-weight: 700;
+}

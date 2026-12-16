@@ -1,0 +1,34 @@
+@* O botão do carrinho de um produto: abre o modal para escolher a quantidade.
+   Desativado (com o motivo) se o produto estiver esgotado.
+   Se o produto já estiver no carrinho, o botão fica marcado. *@
+@implements IDisposable
+@inject ICarrinhoEstado Carrinho
+
+<button type="button" class="botao-redondo botao-carrinho @(noCarrinho ? "ativo" : "")"
+        title="@titulo" disabled="@(!Produto.Disponivel)" @onclick="() => aberto = true">
+    <Icone Nome="carrinho" Titulo="Carrinho" />
+</button>
+
+<ModalAdicionarCarrinho Produto="Produto" Aberto="aberto" AoFechar="() => aberto = false" />
+
+@code {
+    [Parameter, EditorRequired] public ProdutoDto Produto { get; set; } = default!;
+
+    private bool aberto;
+
+    private bool noCarrinho => Carrinho.QuantidadeDe(Produto.Id) > 0;
+
+    private string titulo => !Produto.Disponivel ? "Esgotado"
+                           : noCarrinho ? "Já está no carrinho: mudar a quantidade"
+                           : "Pôr no carrinho";
+
+    protected override async Task OnInitializedAsync()
+    {
+        Carrinho.Mudou += Atualizar;
+        await Carrinho.CarregarAsync();
+    }
+
+    private void Atualizar() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Carrinho.Mudou -= Atualizar;
+}

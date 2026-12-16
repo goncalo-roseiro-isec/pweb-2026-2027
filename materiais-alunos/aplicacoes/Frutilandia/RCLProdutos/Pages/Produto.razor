@@ -1,0 +1,79 @@
+@page "/produto/{Id:int}"
+@* O detalhe de um produto: imagem grande, descrição, origem, preço, stock,
+   e os botões de favorito e de carrinho (os mesmos dos cartões). *@
+@using System.Globalization
+@inject IProdutosApi ProdutosApi
+
+<PageTitle>@(produto?.Nome ?? "Produto") · FrutiLândia</PageTitle>
+
+<Voltar />
+
+@if (erro is not null)
+{
+    <div class="alert alert-danger" role="alert">@erro</div>
+}
+else if (produto is null)
+{
+    <Carregando />
+}
+else
+{
+    <article class="produto">
+        <div class="produto-imagem">
+            <ImagemProduto Imagem="produto.Imagem" Alt="@produto.Nome" />
+        </div>
+
+        <div class="produto-texto">
+            <h1>@produto.Nome</h1>
+            <p class="produto-preco"><Preco Valor="produto.Preco" Unidade="@produto.ModoEntrega?.Nome" /></p>
+            <p>@produto.Detalhe</p>
+
+            <dl class="produto-dados">
+                <dt>Categoria</dt>
+                <dd><a href="produtos/@produto.Categoria.Id">@produto.Categoria.Nome</a></dd>
+                @if (!string.IsNullOrWhiteSpace(produto.Origem))
+                {
+                    <dt>Origem</dt>
+                    <dd>@produto.Origem</dd>
+                }
+                <dt>Disponibilidade</dt>
+                <dd>
+                    @if (produto.Disponivel)
+                    {
+                        <span>Em stock: @produto.EmStock.ToString("0.##", CultureInfo.GetCultureInfo("pt-PT")) @produto.ModoEntrega?.Nome</span>
+                    }
+                    else
+                    {
+                        <span class="text-danger fw-bold">Esgotado</span>
+                    }
+                </dd>
+            </dl>
+
+            <div class="produto-botoes">
+                <BotaoFavorito Produto="produto" />
+                <BotaoCarrinho Produto="produto" />
+            </div>
+        </div>
+    </article>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private ProdutoDto? produto;
+    private string? erro;
+
+    // OnParametersSetAsync pelo mesmo motivo da página Produtos: de um produto para outro,
+    // o Blazor reutiliza a página e só muda o Id.
+    protected override async Task OnParametersSetAsync()
+    {
+        produto = null;
+        erro = null;
+
+        var resultado = await ProdutosApi.ObterAsync(Id);
+        if (resultado.Sucesso)
+            produto = resultado.Dados;
+        else
+            erro = resultado.Mensagem;   // por exemplo: "Este produto já não existe na loja."
+    }
+}

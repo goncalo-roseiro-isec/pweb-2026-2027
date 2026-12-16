@@ -1,0 +1,65 @@
+@* O menu vertical. Aparece em todas as páginas porque o MainLayout o inclui. *@
+
+<div class="top-row ps-3">
+    <div class="container-fluid">
+        @* O nome da loja vem da classe AppConfig (ficha 3, alínea 3.h). *@
+        <a class="logo-span" href="">@AppConfig.tituloHomePage</a>
+    </div>
+</div>
+
+<input type="checkbox" title="Menu" class="navbar-toggler" />
+
+<div class="nav-scrollable" onclick="document.querySelector('.navbar-toggler').click()">
+    <nav class="flex-column">
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
+                <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span> Gestão de Loja
+            </NavLink>
+        </div>
+
+        @* As três listagens. Cada href é o @page de uma página Index gerada pelo scaffolder.
+           Ficam visíveis a todos (como na Figura 13 da ficha), mas as páginas têm [Authorize]:
+           quem não tiver o role certo não entra, mesmo vendo a ligação. *@
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="produtos">
+                <span class="bi bi-cesto-nav-menu" aria-hidden="true"></span> Produtos
+            </NavLink>
+        </div>
+
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="categoria">
+                <span class="bi bi-grelha-nav-menu" aria-hidden="true"></span> Categorias
+            </NavLink>
+        </div>
+
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="modoentregas">
+                <span class="bi bi-peso-nav-menu" aria-hidden="true"></span> Disponibilização
+            </NavLink>
+        </div>
+
+        @* AuthorizeView COM Roles: só o Admin e o Gestor veem esta entrada (a página, aula C). *@
+        <AuthorizeView Roles="Admin,Gestor">
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="encomendas">
+                    <span class="bi bi-caixa-nav-menu" aria-hidden="true"></span> Gerir Encomendas
+                </NavLink>
+            </div>
+        </AuthorizeView>
+    </nav>
+</div>
+
+<div class="bottom-row">
+    <nav class="flex-column">
+        @* AuthorizeView COM Roles: só o Admin aprova e suspende funcionários (ficha 8).
+           A página está em /funcionarios e não em /Account/...: as páginas de /Account
+           não têm interatividade, e os botões Aprovar e Suspender não funcionavam lá. *@
+        <AuthorizeView Roles="Admin">
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="funcionarios">
+                    <span class="bi bi-pessoas-nav-menu" aria-hidden="true"></span> Funcionários
+                </NavLink>
+            </div>
+        </AuthorizeView>
+    </nav>
+</div>

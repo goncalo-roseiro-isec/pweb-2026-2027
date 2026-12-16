@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- As cores da barra do Android: o azul da barra de topo da FrutiLândia. -->
+    <color name="colorPrimary">#0AA3C2</color>
+    <color name="colorPrimaryDark">#087F98</color>
+    <color name="colorAccent">#087F98</color>
+</resources>

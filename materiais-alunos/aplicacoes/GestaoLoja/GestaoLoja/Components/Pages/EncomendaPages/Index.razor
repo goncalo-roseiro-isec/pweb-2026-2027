@@ -1,0 +1,121 @@
+@page "/encomendas"
+@* Ficha 8 (aula C): a lista das encomendas, para os funcionários. Mesma receita da lista de
+   produtos (ficha 5): a QuickGrid recebe uma consulta (IQueryable) e é ela que a executa,
+   uma página de cada vez e pela ordem da coluna escolhida. Os filtros mudam a consulta. *@
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.AspNetCore.Components.QuickGrid
+@attribute [Authorize(Roles = "Admin,Gestor")]
+@implements IAsyncDisposable
+@inject IDbContextFactory<GestaoLoja.Data.ApplicationDbContext> DbFactory
+
+<PageTitle>Encomendas</PageTitle>
+
+<h1>Encomendas</h1>
+
+<Aviso />
+
+@* Os filtros: o estado (ou "Por tratar") e uma pesquisa pelo número, nome ou email do cliente. *@
+<div class="row g-2 mb-2" style="max-width:760px">
+    <div class="col-sm-5">
+        <select class="form-select" @bind="estado" @bind:after="AplicaFiltros">
+            <option value="">Todos os estados</option>
+            <option value="@PorTratar">Por tratar (confirmar, preparar, expedir)</option>
+            @foreach (var e in EstadoEncomenda.Todos)
+            {
+                <option value="@e">@EstadoEncomenda.Nome(e)</option>
+            }
+        </select>
+    </div>
+    <div class="col-sm-7">
+        <input type="search" class="form-control" placeholder="Número, nome ou email do cliente..."
+               @bind="pesquisa" @bind:after="AplicaFiltros" />
+    </div>
+</div>
+
+<QuickGrid Class="table align-middle" Items="encomendas" Pagination="paginacao">
+    <PropertyColumn Property="e => e.Numero" Title="Número" Sortable="true" />
+    @* A data é guardada em UTC; mostra-se na hora local. Começa ordenada da mais recente para a mais antiga. *@
+    <TemplateColumn Title="Data" Context="e" SortBy="porData" IsDefaultSortColumn="true" InitialSortDirection="SortDirection.Descending">
+        @e.Data.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+    </TemplateColumn>
+    <PropertyColumn Property="e => e.NomeCliente" Title="Cliente" Sortable="true" />
+    <TemplateColumn Title="Estado" Context="e" SortBy="porEstado">
+        <EstadoEncomendaBadge Estado="@e.Estado" />
+    </TemplateColumn>
+    <PropertyColumn Property="e => e.Total" Title="Total (€)" Format="N2" Sortable="true" />
+    <TemplateColumn Context="e">
+        <a href="@($"encomendas/details?id={e.Id}")" title="Detalhes">
+            <img src="/img/detailsicon.png" style="height:30px" alt="Detalhes" />
+        </a>
+    </TemplateColumn>
+</QuickGrid>
+
+<div class="d-flex align-items-center gap-2 mb-2">
+    Encomendas por página:
+    <select @bind="paginacao.ItemsPerPage" @bind:after="VoltaAoInicio">
+        <option>5</option>
+        <option>10</option>
+        <option>20</option>
+    </select>
+</div>
+<Paginator State="paginacao" />
+
+@code {
+    // Um valor que não é um estado: o filtro "Por tratar" junta três estados.
+    private const string PorTratar = "PorTratar";
+
+    private ApplicationDbContext context = default!;
+    private IQueryable<Encomenda> encomendas = default!;
+
+    private string estado = "";
+    private string pesquisa = "";
+    private PaginationState paginacao = new() { ItemsPerPage = 10 };
+
+    // As ordenações das colunas que não são uma propriedade simples.
+    private readonly GridSort<Encomenda> porData = GridSort<Encomenda>.ByAscending(e => e.Data);
+    private readonly GridSort<Encomenda> porEstado = GridSort<Encomenda>.ByAscending(e => e.Estado);
+
+    protected override void OnInitialized()
+    {
+        context = DbFactory.CreateDbContext();
+        MontaConsulta();
+    }
+
+    // Monta a consulta. Ainda não vai à base de dados: quem a executa é a QuickGrid.
+    private void MontaConsulta()
+    {
+        IQueryable<Encomenda> consulta = context.Encomendas;
+
+        if (estado == PorTratar)
+        {
+            // O que espera por um funcionário: confirmar o pagamento, preparar ou expedir.
+            consulta = consulta.Where(e => e.Estado == EstadoEncomenda.AguardaConfirmacao
+                                        || e.Estado == EstadoEncomenda.Paga
+                                        || e.Estado == EstadoEncomenda.EmPreparacao);
+        }
+        else if (estado != "")
+        {
+            consulta = consulta.Where(e => e.Estado == estado);
+        }
+
+        if (!string.IsNullOrWhiteSpace(pesquisa))
+        {
+            consulta = consulta.Where(e => e.Numero.Contains(pesquisa)
+                                        || e.NomeCliente.Contains(pesquisa)
+                                        || e.EmailCliente.Contains(pesquisa));
+        }
+
+        encomendas = consulta;
+    }
+
+    private async Task AplicaFiltros()
+    {
+        MontaConsulta();
+        await VoltaAoInicio();
+    }
+
+    private Task VoltaAoInicio() => paginacao.SetCurrentPageIndexAsync(0);
+
+    public async ValueTask DisposeAsync() => await context.DisposeAsync();
+}

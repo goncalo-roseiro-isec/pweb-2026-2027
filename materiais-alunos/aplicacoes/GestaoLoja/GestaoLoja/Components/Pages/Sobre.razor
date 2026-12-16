@@ -1,0 +1,15 @@
+﻿@* @page "/sobre": é esta linha que faz do componente uma página, com endereço.
+   Sem ela, só podia ser usado dentro de outro componente (como o NavMenu). *@
+@page "/sobre"
+
+@* Título do separador do browser. *@
+<PageTitle>Sobre</PageTitle>
+
+<h1>Sobre nós</h1>
+
+@* Todos os textos vêm da classe AppConfig (ficha 3, alínea 3.h): mudam-se num só sítio. *@
+<p><b>@AppConfig.tituloHomePage</b></p>
+<p>@AppConfig.enderecoHome</p>
+<p>Contactos:</p>
+<p>Email: @AppConfig.mail</p>
+<p>Telefone: @AppConfig.telefone</p>

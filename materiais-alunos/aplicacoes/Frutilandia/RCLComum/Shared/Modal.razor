@@ -1,0 +1,61 @@
+@* Uma janela por cima da página (modal). Só Razor e CSS: funciona igual na Web e no MAUI.
+   Fecha pelo ✕, pela tecla Esc ou ao clicar no fundo escuro.
+   Uso (com rodapé, as duas partes têm nome: ChildContent e Rodape):
+   <Modal Titulo="Anonas" Aberto="aberto" AoFechar="() => aberto = false">
+       <ChildContent><p>O conteúdo...</p></ChildContent>
+       <Rodape><button ...>OK</button></Rodape>
+   </Modal>
+   Sem rodapé, basta pôr o conteúdo entre <Modal> e </Modal>. *@
+@if (Aberto)
+{
+    <div class="modal-fundo" @onclick="FecharAsync"></div>
+
+    @* tabindex="-1": a caixa pode receber o foco (para a tecla Esc chegar aqui). *@
+    <div class="modal-caixa" role="dialog" aria-modal="true" aria-label="@Titulo"
+         tabindex="-1" @ref="caixa" @onkeydown="TeclaAsync">
+        <header class="modal-topo">
+            <h2 class="modal-titulo">@Titulo</h2>
+            <button type="button" class="modal-fechar" title="Fechar" @onclick="FecharAsync">
+                <Icone Nome="fechar" Tamanho="20" Titulo="Fechar" />
+            </button>
+        </header>
+
+        <div class="modal-corpo">@ChildContent</div>
+
+        @if (Rodape is not null)
+        {
+            <footer class="modal-rodape">@Rodape</footer>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public string Titulo { get; set; } = "";
+
+    // Quem usa o modal decide se está aberto (o modal não se abre sozinho).
+    [Parameter] public bool Aberto { get; set; }
+
+    // Chamado quando o cliente pede para fechar (✕, Esc ou fundo).
+    [Parameter] public EventCallback AoFechar { get; set; }
+
+    // O conteúdo (o que fica entre <Modal> e </Modal>).
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    // Os botões do fundo (opcional).
+    [Parameter] public RenderFragment? Rodape { get; set; }
+
+    private ElementReference caixa;
+    private bool estavaAberto;
+
+    // Depois de desenhar: se acabou de abrir, dá o foco à caixa (FocusAsync é do próprio Blazor).
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (Aberto && !estavaAberto)
+            await caixa.FocusAsync();
+        estavaAberto = Aberto;
+    }
+
+    private Task FecharAsync() => AoFechar.InvokeAsync();
+
+    private Task TeclaAsync(KeyboardEventArgs e) => e.Key == "Escape" ? FecharAsync() : Task.CompletedTask;
+}

@@ -1,0 +1,58 @@
+﻿@page "/modoentregas"
+@* Do framework: o [Authorize], o EF Core (IDbContextFactory, ...) e a QuickGrid *@
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.AspNetCore.Components.QuickGrid
+@* Nossos: as entidades e o contexto (já estão no _Imports.razor; o scaffolding repete-os) *@
+@using GestaoLoja.Entities
+@using GestaoLoja.Data
+@* Quem pode abrir: Admin ou Gestor (listar; quadro de permissões, secção 3.0) *@
+@attribute [Authorize(Roles = "Admin,Gestor")]
+@* O Blazor chama o DisposeAsync quando se sai da página: liberta o contexto *@
+@implements IAsyncDisposable
+@* Serviços do framework, pedidos ao contentor de injeção de dependências *@
+@inject IDbContextFactory<GestaoLoja.Data.ApplicationDbContext> DbFactory
+
+<PageTitle>Modos de disponibilização</PageTitle>
+
+<h1>Listagem de Modos de Disponibilização</h1>
+
+@* Mensagem da última operação (por exemplo, "Modo de disponibilização criado."), verde ou vermelha. *@
+<Aviso />
+
+<p>
+    <a href="modoentregas/create" title="Novo registo">
+        <img src="/img/novo.png" style="height:50px" alt="Novo registo" />
+    </a>
+</p>
+
+@* Items: a consulta que a QuickGrid executa. Uma linha da tabela por modo de entrega. *@
+<QuickGrid Class="table" Items="context.ModosEntrega">
+    <PropertyColumn Property="modoentrega => modoentrega.Nome" Title="Nome" Sortable="true" IsDefaultSortColumn="true" />
+    <PropertyColumn Property="modoentrega => modoentrega.Detalhe" Title="Detalhe" />
+
+    <TemplateColumn Context="modoentrega">
+        <a href="@($"modoentregas/edit?id={modoentrega.Id}")" title="Editar">
+            <img src="/img/editicon.png" style="height:30px" alt="Editar" />
+        </a> |
+        <a href="@($"modoentregas/details?id={modoentrega.Id}")" title="Detalhes">
+            <img src="/img/detailsicon.png" style="height:30px" alt="Detalhes" />
+        </a>
+        | <a href="@($"modoentregas/delete?id={modoentrega.Id}")" title="Apagar">
+            <img src="/img/deleteicon.png" style="height:30px" alt="Apagar" />
+        </a>
+    </TemplateColumn>
+</QuickGrid>
+
+@code {
+    // Um contexto para toda a vida da página: a QuickGrid usa-o sempre que consulta.
+    private ApplicationDbContext context = default!;
+
+    protected override void OnInitialized()
+    {
+        context = DbFactory.CreateDbContext();
+    }
+
+    // Quando se sai da página, o Blazor chama DisposeAsync e o contexto é libertado.
+    public async ValueTask DisposeAsync() => await context.DisposeAsync();
+}

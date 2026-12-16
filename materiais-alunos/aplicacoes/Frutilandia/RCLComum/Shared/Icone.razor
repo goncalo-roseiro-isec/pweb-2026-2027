@@ -1,0 +1,25 @@
+@* Um ícone da pasta images/icons, desenhado com a cor do texto à volta (currentColor).
+   Uso: <Icone Nome="carrinho" />  ou  <Icone Nome="coracao" Tamanho="32" />
+   O .svg funciona como uma "máscara": a forma vem do ficheiro, a cor vem do CSS.
+   Assim o mesmo ícone é branco na barra de topo e escuro num cartão, sem ter dois ficheiros. *@
+<span class="icone @Classe"
+      role="img"
+      aria-label="@(Titulo ?? Nome)"
+      style="width:@(Tamanho)px; height:@(Tamanho)px; -webkit-mask-image:url('@caminho'); mask-image:url('@caminho');"></span>
+
+@code {
+    // O nome do ficheiro, sem a extensão: "carrinho", "coracao", "lupa", ...
+    [Parameter, EditorRequired] public string Nome { get; set; } = "";
+
+    // Largura e altura, em píxeis.
+    [Parameter] public int Tamanho { get; set; } = 24;
+
+    // Classes CSS extra, se quem usa o ícone precisar.
+    [Parameter] public string? Classe { get; set; }
+
+    // O texto para os leitores de ecrã; por omissão, o nome.
+    [Parameter] public string? Titulo { get; set; }
+
+    // O caminho vem sempre da classe Recursos.
+    private string caminho => Recursos.Icones.Caminho(Nome);
+}

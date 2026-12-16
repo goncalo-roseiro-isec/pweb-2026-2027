@@ -1,0 +1,39 @@
+@* A imagem de um produto ou de uma categoria.
+   A API manda a imagem em bytes (no JSON vem em Base64, e o .NET converte para byte[]).
+   O browser não sabe mostrar bytes: este componente transforma-os num endereço "data:"
+   (a imagem escrita dentro do próprio endereço). Se não houver imagem, mostra a "sem imagem".
+   Uso: <ImagemProduto Imagem="produto.Imagem" Alt="@produto.Nome" /> *@
+<img class="imagem-produto @Classe" src="@fonte" alt="@Alt" loading="lazy" />
+
+@code {
+    // Os bytes da imagem, ou null.
+    [Parameter] public byte[]? Imagem { get; set; }
+
+    // O texto alternativo (o nome do produto), para leitores de ecrã.
+    [Parameter] public string Alt { get; set; } = "";
+
+    [Parameter] public string? Classe { get; set; }
+
+    // A imagem a mostrar quando não há bytes. Por omissão, a "sem imagem".
+    // (O cartão "Todos" da Home usa a imagem da marca.)
+    [Parameter] public string PorOmissao { get; set; } = Recursos.SemImagem;
+
+    private string fonte = Recursos.SemImagem;
+
+    // Corre quando o componente recebe parâmetros novos: só aí se refaz a conversão.
+    protected override void OnParametersSet()
+    {
+        fonte = Imagem is { Length: > 0 }
+            ? $"data:{TipoDaImagem(Imagem)};base64,{Convert.ToBase64String(Imagem)}"
+            : PorOmissao;
+    }
+
+    // Os primeiros bytes de um ficheiro dizem o formato (a API só aceita estes quatro).
+    private static string TipoDaImagem(byte[] b) => b switch
+    {
+        [0x89, 0x50, ..] => "image/png",
+        [0xFF, 0xD8, ..] => "image/jpeg",
+        [0x47, 0x49, 0x46, ..] => "image/gif",
+        _ => "image/webp"
+    };
+}

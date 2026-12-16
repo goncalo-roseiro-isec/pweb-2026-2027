@@ -1,0 +1,64 @@
+﻿@page "/categoria"
+@* Do framework: o [Authorize], o EF Core (IDbContextFactory, ...) e a QuickGrid *@
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.AspNetCore.Components.QuickGrid
+@* Nossos: as entidades e o contexto (já estão no _Imports.razor; o scaffolding repete-os) *@
+@using GestaoLoja.Entities
+@using GestaoLoja.Data
+@* Quem pode abrir: Admin ou Gestor (listar; quadro de permissões, secção 3.0) *@
+@attribute [Authorize(Roles = "Admin,Gestor")]
+@* O Blazor chama o DisposeAsync quando se sai da página: liberta o contexto *@
+@implements IAsyncDisposable
+@* Serviços do framework, pedidos ao contentor de injeção de dependências *@
+@inject IDbContextFactory<GestaoLoja.Data.ApplicationDbContext> DbFactory
+@* Serviços nossos, pedidos pela interface (pasta Interfaces) *@
+@inject IImagensService Imagens
+
+<PageTitle>Categorias</PageTitle>
+
+<h1>Listagem de Categorias de Produtos</h1>
+
+@* Mensagem da última operação (por exemplo, "Categoria criada."), verde ou vermelha. *@
+<Aviso />
+
+<p>
+    <a href="categoria/create" title="Nova categoria">
+        <img src="/img/novo.png" style="height:50px" alt="Nova categoria" />
+    </a>
+</p>
+
+@* As categorias aparecem pela ordem do campo Ordem. *@
+<QuickGrid Class="table" Items="context.Categorias.OrderBy(c => c.Ordem)">
+    @* Coluna da imagem: os bytes da base de dados, mostrados num <img>. *@
+    <TemplateColumn Context="categoria">
+        <img src="@Imagens.Src(categoria.Imagem, categoria.UrlImagem)" class="img-thumbnail"
+             style="width:100px" alt="@categoria.Nome" />
+    </TemplateColumn>
+    <PropertyColumn Property="categoria => categoria.Nome" Title="Nome" />
+    <PropertyColumn Property="categoria => categoria.Ordem" Title="Ordem" />
+
+    <TemplateColumn Context="categoria">
+        <a href="@($"categoria/edit?id={categoria.Id}")" title="Editar">
+            <img src="/img/editicon.png" style="height:30px" alt="Editar" />
+        </a> |
+        <a href="@($"categoria/details?id={categoria.Id}")" title="Detalhes">
+            <img src="/img/detailsicon.png" style="height:30px" alt="Detalhes" />
+        </a>
+        | <a href="@($"categoria/delete?id={categoria.Id}")" title="Apagar">
+            <img src="/img/deleteicon.png" style="height:30px" alt="Apagar" />
+        </a>
+    </TemplateColumn>
+</QuickGrid>
+
+@code {
+    // Um contexto para toda a vida da página: a QuickGrid usa-o sempre que consulta.
+    private ApplicationDbContext context = default!;
+
+    protected override void OnInitialized()
+    {
+        context = DbFactory.CreateDbContext();
+    }
+
+    public async ValueTask DisposeAsync() => await context.DisposeAsync();
+}

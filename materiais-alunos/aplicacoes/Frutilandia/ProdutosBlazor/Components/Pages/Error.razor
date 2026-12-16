@@ -1,0 +1,28 @@
+﻿@page "/Error"
+@using System.Diagnostics
+@* A página que aparece quando há um erro inesperado no servidor
+   (só fora do modo de desenvolvimento: ver o UseExceptionHandler no Program.cs). *@
+
+<PageTitle>Erro · FrutiLândia</PageTitle>
+
+<h1 class="text-danger">Ocorreu um erro.</h1>
+<p>Não foi possível tratar o seu pedido. Tente outra vez daqui a pouco.</p>
+
+@if (ShowRequestId)
+{
+    @* O identificador do pedido: permite encontrar este erro no registo (log) do servidor. *@
+    <p class="text-muted small">Referência: <code>@RequestId</code></p>
+}
+
+<p><a href="">Voltar à loja</a></p>
+
+@code {
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    private string? RequestId { get; set; }
+    private bool ShowRequestId => !string.IsNullOrEmpty(RequestId);
+
+    protected override void OnInitialized() =>
+        RequestId = Activity.Current?.Id ?? HttpContext?.TraceIdentifier;
+}

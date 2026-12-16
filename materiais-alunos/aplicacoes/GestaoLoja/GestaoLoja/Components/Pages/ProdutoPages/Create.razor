@@ -1,0 +1,203 @@
+﻿@page "/produtos/create"
+@* Do framework: o [Authorize] e o EF Core (IDbContextFactory, Include, ...) *@
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.EntityFrameworkCore
+@* Nosso: as entidades (já estão no _Imports.razor; o scaffolding repete-as) *@
+@using GestaoLoja.Entities
+@* Quem pode abrir: Admin ou Gestor (criar; quadro de permissões, secção 3.0) *@
+@attribute [Authorize(Roles = "Admin,Gestor")]
+@* Serviços do framework, pedidos ao contentor de injeção de dependências *@
+@inject IDbContextFactory<GestaoLoja.Data.ApplicationDbContext> DbFactory
+@inject NavigationManager NavigationManager
+@* Serviços nossos, pedidos pela interface (pasta Interfaces) *@
+@inject IImagensService Imagens
+@inject IMensagensService Mensagens
+
+<PageTitle>Novo produto</PageTitle>
+
+<h1>Criar registo</h1>
+
+@* Erros desta página (por exemplo, nome repetido), a vermelho. *@
+<Aviso Erro="@erro" />
+
+<h4>Produto</h4>
+<hr />
+<div class="row">
+    <div class="col-md-5">
+        <EditForm method="post" Model="Produto" OnValidSubmit="AddProduto" FormName="create" Enhance>
+            <DataAnnotationsValidator />
+            <ValidationSummary class="text-danger" role="alert" />
+
+            @* Pré-visualização da imagem escolhida (ou "sem imagem"). *@
+            <div class="mb-3">
+                <img src="@Imagens.Src(Produto.Imagem, Produto.UrlImagem)" class="img-thumbnail"
+                     style="width:150px" alt="Imagem do produto" />
+            </div>
+            <div class="mb-3">
+                <label for="imagem" class="form-label">Imagem:</label>
+                <InputFile id="imagem" OnChange="CarregaImagem" accept=".png,.jpg,.jpeg" class="form-control" />
+                <div class="text-danger">@erroImagem</div>
+            </div>
+
+            <div class="mb-3">
+                <label for="nome" class="form-label">Nome:</label>
+                <InputText id="nome" @bind-Value="Produto.Nome" class="form-control" />
+                <ValidationMessage For="() => Produto.Nome" class="text-danger" />
+            </div>
+            <div class="mb-3">
+                <label for="detalhe" class="form-label">Detalhe:</label>
+                <InputText id="detalhe" @bind-Value="Produto.Detalhe" class="form-control" />
+                <ValidationMessage For="() => Produto.Detalhe" class="text-danger" />
+            </div>
+            <div class="mb-3">
+                <label for="origem" class="form-label">Origem:</label>
+                <InputText id="origem" @bind-Value="Produto.Origem" class="form-control" />
+            </div>
+            <div class="mb-3">
+                <label for="preco" class="form-label">Preço (€):</label>
+                <InputNumber id="preco" @bind-Value="Produto.Preco" class="form-control" />
+                <ValidationMessage For="() => Produto.Preco" class="text-danger" />
+            </div>
+            @* Ficha 8: o preço já inclui IVA; a taxa diz quanto desse preço é imposto. *@
+            <div class="mb-3">
+                <label for="taxaiva" class="form-label">Taxa de IVA:</label>
+                <InputSelect id="taxaiva" @bind-Value="Produto.TaxaIva" class="form-select">
+                    @* As opções vêm da classe TaxasIva: nenhuma página escreve os números à mão. *@
+                    @foreach (var taxa in TaxasIva.Todas)
+                    {
+                        <option value="@taxa">@TaxasIva.Nome(taxa) (@taxa %)</option>
+                    }
+                </InputSelect>
+                <ValidationMessage For="() => Produto.TaxaIva" class="text-danger" />
+            </div>
+            <div class="mb-3">
+                <label for="emstock" class="form-label">Stock:</label>
+                <InputNumber id="emstock" @bind-Value="Produto.EmStock" class="form-control" />
+                <ValidationMessage For="() => Produto.EmStock" class="text-danger" />
+            </div>
+
+            <div class="mb-3 form-check">
+                <InputCheckbox id="disponivel" @bind-Value="Produto.Disponivel" class="form-check-input" />
+                <label for="disponivel" class="form-check-label">Disponível</label>
+                @* O erro do método Validate da classe Produto (sem stock não pode estar disponível). *@
+                <ValidationMessage For="() => Produto.Disponivel" class="text-danger" />
+            </div>
+            <div class="mb-3 form-check">
+                <InputCheckbox id="promocao" @bind-Value="Produto.Promocao" class="form-check-input" />
+                <label for="promocao" class="form-check-label">Em promoção</label>
+            </div>
+            <div class="mb-3 form-check">
+                <InputCheckbox id="maisvendido" @bind-Value="Produto.MaisVendido" class="form-check-input" />
+                <label for="maisvendido" class="form-check-label">Mais vendido</label>
+            </div>
+
+            @* Chaves estrangeiras: em vez de escrever o número (o scaffolder gerou InputNumber),
+               escolhe-se pelo nome. Cada <option> tem como value o Id da categoria. *@
+            <div class="mb-3">
+                <label for="categoria" class="form-label">Categoria:</label>
+                <InputSelect id="categoria" @bind-Value="Produto.CategoriaId" class="form-select">
+                    <option value="0">-- escolha a categoria --</option>
+                    @foreach (var c in categorias)
+                    {
+                        <option value="@c.Id">@c.Nome</option>
+                    }
+                </InputSelect>
+                <div class="text-danger">@erroCategoria</div>
+            </div>
+            @* ModoEntregaId é int? (relação opcional): a opção vazia corresponde a NULL. *@
+            <div class="mb-3">
+                <label for="modoentrega" class="form-label">Modo de disponibilização:</label>
+                <InputSelect id="modoentrega" @bind-Value="Produto.ModoEntregaId" class="form-select">
+                    <option value="">-- sem modo de disponibilização --</option>
+                    @foreach (var m in modos)
+                    {
+                        <option value="@m.Id">@m.Nome</option>
+                    }
+                </InputSelect>
+            </div>
+
+            <button type="submit" class="btn btn-primary" title="Gravar">
+                <img src="/img/saveicon.png" style="height:30px" alt="Gravar" />
+            </button>
+            <a href="/produtos" class="btn btn-outline-secondary" title="Voltar à listagem">
+                <img src="/img/backicon.png" style="height:30px" alt="Voltar" />
+            </a>
+        </EditForm>
+    </div>
+</div>
+
+@code {
+    // Erro da última tentativa de gravar, mostrado no <Aviso> do topo.
+    private string? erro;
+
+    // O objeto que o formulário preenche. Começa vazio.
+    [SupplyParameterFromForm]
+    private Produto Produto { get; set; } = new();
+
+    // As listas das duas caixas de escolha.
+    private List<Categoria> categorias = [];
+    private List<ModoEntrega> modos = [];
+
+    private string? erroImagem;
+    private string? erroCategoria;
+
+    // Carrega as categorias e os modos de entrega para as caixas de escolha.
+    protected override async Task OnInitializedAsync()
+    {
+        using var context = DbFactory.CreateDbContext();
+        categorias = await context.Categorias.OrderBy(c => c.Ordem).ToListAsync();
+        modos = await context.ModosEntrega.OrderBy(m => m.Nome).ToListAsync();
+    }
+
+    // Recebe o ficheiro escolhido: bytes para Imagem, nome para UrlImagem.
+    private async Task CarregaImagem(InputFileChangeEventArgs e)
+    {
+        erroImagem = Imagens.Valida(e.File.Name, e.File.Size);
+        if (erroImagem is not null)
+        {
+            return;
+        }
+
+        // O ficheiro chega do browser como IBrowserFile; o serviço só precisa do conteúdo (um Stream).
+        await using var conteudo = e.File.OpenReadStream(Imagens.TamanhoMaximo);
+        Produto.Imagem = await Imagens.LerBytesAsync(conteudo);
+        Produto.UrlImagem = e.File.Name;
+    }
+
+    // Create: Add marca o objeto como novo; SaveChangesAsync faz o INSERT.
+    private async Task AddProduto()
+    {
+        // CategoriaId é obrigatório e 0 não é o Id de nenhuma categoria.
+        if (Produto.CategoriaId == 0)
+        {
+            erroCategoria = "Escolha a categoria do produto.";
+            return;
+        }
+
+        erro = null;
+        using var context = DbFactory.CreateDbContext();
+
+        // Nome repetido: avisa já, em vez de deixar a base de dados recusar (índice único).
+        if (await context.Produtos.AnyAsync(x => x.Nome == Produto.Nome))
+        {
+            erro = $"Já existe um produto com o nome \"{Produto.Nome}\".";
+            return;
+        }
+
+        context.Produtos.Add(Produto);
+        try
+        {
+            await context.SaveChangesAsync();
+        }
+        catch (DbUpdateException)
+        {
+            // A base de dados recusou (índice único ou restrição CHECK).
+            erro = "Não foi possível gravar: a base de dados recusou os dados.";
+            return;
+        }
+
+        // Fica guardada no serviço IMensagensService; o <Aviso> da listagem mostra-a.
+        Mensagens.Sucesso("Produto criado.");
+        NavigationManager.NavigateTo("/produtos");
+    }
+}

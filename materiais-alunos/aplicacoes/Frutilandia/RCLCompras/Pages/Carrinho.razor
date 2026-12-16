@@ -1,0 +1,118 @@
+@page "/carrinho"
+@* O carrinho: cada linha com a imagem, o preço, a quantidade (− n +), o subtotal e o botão remover.
+   Os preços e o stock vêm sempre frescos da API: se alguma coisa mudou desde que o cliente
+   pôs o produto no carrinho, o ICarrinhoEstado corrige e explica (avisos). *@
+@using System.Globalization
+@* "Estado" e não "Carrinho": a página já se chama Carrinho (o nome do ficheiro). *@
+@inject ICarrinhoEstado Estado
+@inject INotificacoes Notificacoes
+
+<PageTitle>Carrinho · FrutiLândia</PageTitle>
+
+<Voltar Texto="Continuar a comprar" />
+<h1>Carrinho</h1>
+
+@if (erro is not null)
+{
+    <div class="alert alert-danger" role="alert">@erro</div>
+}
+else if (detalhe is null)
+{
+    <Carregando Texto="A carregar o carrinho..." />
+}
+else if (detalhe.Itens.Count == 0)
+{
+    <p>O carrinho está vazio. <a href="">Ver os produtos</a></p>
+}
+else
+{
+    <div class="carrinho">
+        @foreach (var item in detalhe.Itens)
+        {
+            <div class="carrinho-linha" @key="item.Produto.Id">
+                <a class="carrinho-imagem" href="produto/@item.Produto.Id">
+                    <ImagemProduto Imagem="item.Produto.Imagem" Alt="@item.Produto.Nome" />
+                </a>
+                <div class="carrinho-nome">
+                    <strong>@item.Produto.Nome</strong>
+                    <Preco Valor="item.Produto.Preco" Unidade="@item.Produto.ModoEntrega?.Nome" />
+                </div>
+                <SeletorQuantidade Valor="item.Quantidade" Maximo="ICarrinhoEstado.Maximo(item.Produto)"
+                                   ValorChanged="q => MudarQuantidadeAsync(item.Produto, q)" />
+                <span class="carrinho-subtotal">@Euros(item.Subtotal)</span>
+                <button type="button" class="botao-redondo" title="Remover" @onclick="() => aRemover = item.Produto">
+                    <Icone Nome="lixo" Titulo="Remover" />
+                </button>
+            </div>
+        }
+
+        <div class="carrinho-total">
+            <span>Total (IVA incluído)</span>
+            <strong>@Euros(detalhe.Total)</strong>
+        </div>
+
+        @* Aula C: com sessão, finaliza-se a encomenda; sem sessão, primeiro entra-se (e volta-se aqui).
+           Ao entrar, o carrinho de visitante junta-se ao da conta (aula B): nada se perde. *@
+        <p class="text-end">
+            <AuthorizeView>
+                <Authorized>
+                    <a class="btn btn-primary" href="encomendas/nova">Finalizar encomenda</a>
+                </Authorized>
+                <NotAuthorized>
+                    <a class="btn btn-primary" href="conta/entrar?voltar=carrinho">Entrar para encomendar</a>
+                </NotAuthorized>
+            </AuthorizeView>
+        </p>
+    </div>
+}
+
+<ModalConfirmacao Aberto="aRemover is not null" Titulo="Remover do carrinho"
+                  Mensagem="@($"Tirar {aRemover?.Nome} do carrinho?")" TextoConfirmar="Remover"
+                  AoConfirmar="RemoverAsync" AoCancelar="() => aRemover = null" />
+
+@code {
+    private static readonly CultureInfo Portugues = CultureInfo.GetCultureInfo("pt-PT");
+
+    private CarrinhoDetalhe? detalhe;
+    private string? erro;
+
+    // O produto que o cliente quer remover (o modal de confirmação abre enquanto não for null).
+    private ProdutoDto? aRemover;
+
+    protected override Task OnInitializedAsync() => CarregarAsync();
+
+    private async Task CarregarAsync()
+    {
+        var resultado = await Estado.ObterDetalheAsync();
+        if (!resultado.Sucesso)
+        {
+            erro = resultado.Mensagem;
+            return;
+        }
+
+        detalhe = resultado.Dados;
+
+        // "Só temos 3 Kg de Kiwi. Ajustámos a quantidade." e afins.
+        foreach (var aviso in detalhe!.Avisos)
+            Notificacoes.Aviso(aviso);
+    }
+
+    private async Task MudarQuantidadeAsync(ProdutoDto produto, int quantidade)
+    {
+        var resultado = await Estado.DefinirAsync(produto, quantidade);
+        if (!resultado.Sucesso)
+            Notificacoes.Erro(resultado.Mensagem!);
+        await CarregarAsync();
+    }
+
+    private async Task RemoverAsync()
+    {
+        var produto = aRemover!;
+        aRemover = null;
+        await Estado.RemoverAsync(produto.Id);
+        Notificacoes.Info($"{produto.Nome} saiu do carrinho.");
+        await CarregarAsync();
+    }
+
+    private static string Euros(decimal valor) => valor.ToString("0.00", Portugues) + " €";
+}

@@ -1,0 +1,10 @@
+﻿@* @page "/": esta é a página da raiz do site, a que abre em https://localhost:7166/ *@
+@page "/"
+
+@* Título do separador do browser: o nome da loja, que vem do AppConfig (ficha 3, alínea 3.h). *@
+<PageTitle>@AppConfig.tituloHomePage</PageTitle>
+
+@* A imagem está em wwwroot/img (ficha 3, alínea 3.n). O UseStaticFiles do Program.cs
+   entrega-a em /img/frutaria.jpg: o endereço não inclui "wwwroot".
+   O tamanho vem da classe imagem-home, no Home.razor.css: acompanha o tamanho da janela. *@
+<img src="/img/frutaria.jpg" class="imagem-home" alt="@AppConfig.tituloHomePage" />

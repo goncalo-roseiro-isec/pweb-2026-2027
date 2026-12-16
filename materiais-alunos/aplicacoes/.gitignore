@@ -1,0 +1,13 @@
+# Visual Studio / .NET
+bin/
+obj/
+.vs/
+*.user
+*.suo
+
+# As chaves do JWT (a privada nunca sai do computador; a API cria outras no arranque)
+**/Chaves/
+
+# macOS
+.DS_Store
+._*

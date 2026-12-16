@@ -1,0 +1,86 @@
+/* Quantos elementos se veem de cada vez: muda com a largura do ecrã. */
+.carrossel {
+    --visiveis: 3;
+    --espaco: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+@media (max-width: 640px) {
+    .carrossel { --visiveis: 2; --espaco: 0.5rem; }
+}
+
+@media (min-width: 1100px) {
+    .carrossel { --visiveis: 4; }
+}
+
+@media (min-width: 1600px) {
+    .carrossel { --visiveis: 5; }
+}
+
+.carrossel-titulo {
+    font-size: 1.4rem;
+    margin-bottom: 0.5rem;
+}
+
+.carrossel-corpo {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+/* A pista: uma fila de elementos; o que não cabe fica escondido. */
+.carrossel-pista {
+    flex: 1;
+    display: flex;
+    gap: var(--espaco);
+    overflow: hidden;
+    padding: 0.25rem;
+}
+
+/* Cada elemento ocupa 1/visiveis da largura (descontando os espaços entre eles). */
+.carrossel-item {
+    flex: 0 0 calc((100% - (var(--visiveis) - 1) * var(--espaco)) / var(--visiveis));
+    min-width: 0;
+}
+
+.carrossel-seta {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border: none;
+    border-radius: 50%;
+    background-color: #fff;
+    color: var(--cor-texto);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+    cursor: pointer;
+}
+
+    .carrossel-seta:disabled {
+        opacity: 0.3;
+        cursor: default;
+    }
+
+.carrossel-pontos {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-top: 0.75rem;
+}
+
+.carrossel-ponto {
+    width: 0.7rem;
+    height: 0.7rem;
+    padding: 0;
+    border: 2px solid var(--cor-primaria);
+    border-radius: 50%;
+    background: transparent;
+    cursor: pointer;
+}
+
+    .carrossel-ponto.ativo {
+        background-color: var(--cor-primaria);
+    }

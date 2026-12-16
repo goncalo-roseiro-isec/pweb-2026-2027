@@ -1,0 +1,23 @@
+<Router AppAssembly="typeof(Program).Assembly"
+        AdditionalAssemblies="new[] {
+            typeof(RCLComum._Imports).Assembly,
+            typeof(RCLProdutos._Imports).Assembly,
+            typeof(RCLCompras._Imports).Assembly }">
+    <Found Context="routeData">
+        @* Ficha 8 (aula B): AuthorizeRouteView em vez de RouteView. Faz o mesmo, e ainda respeita o
+           @attribute [Authorize] das páginas: sem sessão, mostra o NotAuthorized (que manda entrar). *@
+        <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)">
+            <NotAuthorized>
+                <IrParaEntrar />
+            </NotAuthorized>
+        </AuthorizeRouteView>
+        <FocusOnNavigate RouteData="routeData" Selector="h1" />
+    </Found>
+    @* Um endereço que nenhuma página tem (por exemplo, um link antigo ou mal escrito). *@
+    <NotFound>
+        <LayoutView Layout="typeof(Layout.MainLayout)">
+            <h1>Página não encontrada</h1>
+            <p>Ainda não há nada neste endereço. <a href="">Voltar à loja</a></p>
+        </LayoutView>
+    </NotFound>
+</Router>

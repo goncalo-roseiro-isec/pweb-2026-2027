@@ -1,0 +1,160 @@
+﻿@page "/funcionarios"
+@* Ficha 8: os funcionários (role Gestor) e o seu estado. O Admin aprova quem se registou
+   e pode suspender quem já não deve entrar. Página interativa: por isso NÃO pode ficar
+   em /Account/... (essas páginas não têm interatividade, e os botões não funcionavam). *@
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Identity
+@* Só o Admin. *@
+@attribute [Authorize(Roles = "Admin")]
+@inject UserManager<ApplicationUser> UserManager
+
+<PageTitle>Funcionários</PageTitle>
+
+<h1>Funcionários</h1>
+
+@if (sucesso is not null)
+{
+    <div class="alert alert-success alert-dismissible" role="status">
+        @sucesso
+        <button type="button" class="btn-close" aria-label="Fechar" @onclick="() => sucesso = null"></button>
+    </div>
+}
+<Aviso Erro="@erro" />
+
+<div class="mb-3" style="max-width: 20rem">
+    <label for="filtro" class="form-label">Mostrar:</label>
+    @* @bind:after: depois de mudar o filtro, volta a carregar a lista. *@
+    <select id="filtro" class="form-select" @bind="filtro" @bind:after="CarregarAsync">
+        <option value="">Todos</option>
+        <option value="@EstadoUtilizador.Pendente">Pendentes (a aguardar aprovação)</option>
+        <option value="@EstadoUtilizador.Activo">Ativos</option>
+    </select>
+</div>
+
+@if (funcionarios is null)
+{
+    <p><em>A carregar...</em></p>
+}
+else if (funcionarios.Count == 0)
+{
+    <p>Não há funcionários com este estado.</p>
+}
+else
+{
+    <table class="table align-middle">
+        <thead>
+            <tr>
+                <th>Nome</th>
+                <th>Email</th>
+                <th>Registo</th>
+                <th>Estado</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var f in funcionarios)
+            {
+                <tr>
+                    <td>@f.Nome @f.Apelido</td>
+                    <td>@f.Email</td>
+                    @* A data é guardada em UTC; ToLocalTime mostra-a na hora do servidor. *@
+                    <td>@f.DataRegisto.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                    <td>
+                        @if (f.Estado == EstadoUtilizador.Activo)
+                        {
+                            <span class="badge text-bg-success">Ativo</span>
+                        }
+                        else
+                        {
+                            <span class="badge text-bg-warning">Pendente</span>
+                        }
+                    </td>
+                    <td class="text-end">
+                        @if (f.Estado == EstadoUtilizador.Activo)
+                        {
+                            <button class="btn btn-sm btn-outline-danger" @onclick="() => aSuspender = f">Suspender</button>
+                        }
+                        else
+                        {
+                            <button class="btn btn-sm btn-success" @onclick="() => AprovarAsync(f)">Aprovar</button>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@* O mesmo componente de confirmação das páginas Apagar (ficha 5). *@
+<Confirmacao Visivel="aSuspender is not null"
+             Titulo="Suspender funcionário"
+             Texto="@($"{aSuspender?.Nome} {aSuspender?.Apelido} deixa de poder entrar na Gestão de Loja. Pode voltar a aprová-lo mais tarde.")"
+             TextoConfirmar="Suspender"
+             OnConfirmar="SuspenderAsync"
+             OnCancelar="() => aSuspender = null" />
+
+@code {
+    private List<ApplicationUser>? funcionarios;
+
+    // "" = todos; senão, EstadoUtilizador.Pendente ou EstadoUtilizador.Activo.
+    private string filtro = "";
+
+    private string? sucesso;
+    private string? erro;
+
+    // O funcionário que o Admin quer suspender (a confirmação abre enquanto não for null).
+    private ApplicationUser? aSuspender;
+
+    protected override Task OnInitializedAsync() => CarregarAsync();
+
+    private async Task CarregarAsync()
+    {
+        // Os funcionários são os utilizadores com o role Gestor (o Admin não aparece: não se suspende a si próprio).
+        var gestores = await UserManager.GetUsersInRoleAsync("Gestor");
+
+        funcionarios = gestores
+            .Where(u => filtro == "" || u.Estado == filtro)
+            .OrderBy(u => u.Estado == EstadoUtilizador.Activo)   // os pendentes primeiro
+            .ThenBy(u => u.Nome)
+            .ToList();
+    }
+
+    private async Task AprovarAsync(ApplicationUser funcionario)
+    {
+        erro = null;
+        funcionario.Estado = EstadoUtilizador.Activo;
+        var resultado = await UserManager.UpdateAsync(funcionario);
+
+        if (resultado.Succeeded)
+            sucesso = $"{funcionario.Nome} {funcionario.Apelido} foi aprovado e já pode entrar.";
+        else
+            erro = "Não foi possível aprovar: " + string.Join(" ", resultado.Errors.Select(e => e.Description));
+
+        await CarregarAsync();
+    }
+
+    private async Task SuspenderAsync()
+    {
+        var funcionario = aSuspender!;
+        aSuspender = null;
+        erro = null;
+
+        funcionario.Estado = EstadoUtilizador.Pendente;
+        var resultado = await UserManager.UpdateAsync(funcionario);
+
+        if (resultado.Succeeded)
+        {
+            // Muda o "carimbo de segurança" da conta: a sessão que o funcionário tiver aberta
+            // deixa de ser válida na próxima verificação (o template verifica de 30 em 30 minutos),
+            // e o login seguinte já é recusado (conta Pendente).
+            await UserManager.UpdateSecurityStampAsync(funcionario);
+            sucesso = $"{funcionario.Nome} {funcionario.Apelido} foi suspenso.";
+        }
+        else
+        {
+            erro = "Não foi possível suspender: " + string.Join(" ", resultado.Errors.Select(e => e.Description));
+        }
+
+        await CarregarAsync();
+    }
+}

@@ -1,0 +1,84 @@
+﻿@page "/produtos/delete"
+@* Do framework: o [Authorize] e o EF Core (IDbContextFactory, Include, ...) *@
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.EntityFrameworkCore
+@* Nosso: as entidades (já estão no _Imports.razor; o scaffolding repete-as) *@
+@using GestaoLoja.Entities
+@* Quem pode abrir: Admin ou Gestor (apagar; quadro de permissões, secção 3.0) *@
+@attribute [Authorize(Roles = "Admin,Gestor")]
+@* Serviços do framework, pedidos ao contentor de injeção de dependências *@
+@inject IDbContextFactory<GestaoLoja.Data.ApplicationDbContext> DbFactory
+@inject NavigationManager NavigationManager
+@* Serviços nossos, pedidos pela interface (pasta Interfaces) *@
+@inject IImagensService Imagens
+@inject IMensagensService Mensagens
+
+<PageTitle>Apagar</PageTitle>
+
+<h1>Apagar registo</h1>
+
+<h3>Tem a certeza de que quer apagar este registo?</h3>
+<div>
+    <h4>Produto</h4>
+    <hr />
+    @if (produto is null)
+    {
+        <p><em>A carregar...</em></p>
+    }
+    else
+    {
+        <img src="@Imagens.Src(produto.Imagem, produto.UrlImagem)" class="img-thumbnail mb-3"
+             style="width:200px" alt="@produto.Nome" />
+
+        <dl class="row">
+            <dt class="col-sm-2">Nome</dt>
+            <dd class="col-sm-10">@produto.Nome</dd>
+            <dt class="col-sm-2">Detalhe</dt>
+            <dd class="col-sm-10">@produto.Detalhe</dd>
+            <dt class="col-sm-2">Preço</dt>
+            <dd class="col-sm-10">@produto.Preco.ToString("N2") €</dd>
+            <dt class="col-sm-2">Categoria</dt>
+            <dd class="col-sm-10">@produto.categoria?.Nome</dd>
+        </dl>
+
+        <EditForm method="post" Model="produto" OnValidSubmit="DeleteProduto" FormName="delete" Enhance>
+            <button type="submit" class="btn btn-danger" title="Apagar">
+                <img src="/img/deleteicon.png" style="height:30px" alt="Apagar" />
+            </button> |
+            <a href="/produtos" class="btn btn-outline-secondary" title="Voltar à listagem">
+                <img src="/img/backicon.png" style="height:30px" alt="Voltar" />
+            </a>
+        </EditForm>
+    }
+</div>
+
+@code {
+    private Produto? produto;
+
+    [SupplyParameterFromQuery]
+    private int Id { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        using var context = DbFactory.CreateDbContext();
+        produto = await context.Produtos
+            .Include(p => p.categoria)
+            .FirstOrDefaultAsync(m => m.Id == Id);
+
+        if (produto is null)
+        {
+            NavigationManager.NavigateTo("notfound");
+        }
+    }
+
+    // Delete: Remove marca o objeto para apagar; SaveChangesAsync faz o DELETE.
+    // A imagem está numa coluna do próprio produto: vai com ele, não há ficheiro para apagar.
+    private async Task DeleteProduto()
+    {
+        using var context = DbFactory.CreateDbContext();
+        context.Produtos.Remove(produto!);
+        await context.SaveChangesAsync();
+        Mensagens.Sucesso("Produto apagado.");
+        NavigationManager.NavigateTo("/produtos");
+    }
+}
