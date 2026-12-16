@@ -8,7 +8,7 @@ As três aplicações no fim da Ficha 8 (aulas A, B e C):
 | `RESTfulAPI` | `RESTfulAPI.sln` | A API (JWT RS256, Swagger) que a FrutiLândia usa. |
 | `Frutilandia` | `FrutilandiaFicha7.sln` | A loja: Blazor Web (`ProdutosBlazor`), MAUI (`ProdutosMAUI`) e as RCL (`RCLAPI`, `RCLComum`, `RCLProdutos`, `RCLCompras`). |
 
-> **Nota:** o projeto foi desenvolvido num Mac, com o Windows a correr no Parallels e **SQL Server Express**. No vosso computador há pelo menos uma coisa a mudar: a ligação à base de dados (ponto 2).
+> **Nota:** o projeto foi desenvolvido num Mac (Windows no Parallels, com SQL Server Express). Nesta cópia, a ligação à base de dados já vem preparada para o **LocalDB** que o Visual Studio instala nos PCs Windows, como nas fichas anteriores. Se usarem outro SQL Server, vejam o ponto 2.
 
 ---
 
@@ -16,29 +16,29 @@ As três aplicações no fim da Ficha 8 (aulas A, B e C):
 
 - **Visual Studio 2022** (17.8 ou mais recente) com as cargas de trabalho **ASP.NET e desenvolvimento Web** e **Desenvolvimento .NET Multi-platform App UI** (para o MAUI).
 - **.NET 8 SDK** (vem com o Visual Studio).
-- **SQL Server**: o **LocalDB** que vem com o Visual Studio chega; ou o SQL Server Express.
+- **SQL Server LocalDB**: vem com o Visual Studio (carga de trabalho ASP.NET). Também funciona com SQL Server Express (ponto 2).
 - O certificado de desenvolvimento HTTPS confiado. Numa consola, uma vez:
   ```
   dotnet dev-certs https --trust
   ```
 
-## 2. A ligação à base de dados (obrigatório)
+## 2. A ligação à base de dados
 
-A ligação que vem no projeto é a do computador onde foi feito:
+A ligação que vem no projeto usa o **LocalDB** do Visual Studio (o mesmo das fichas anteriores):
 
 ```
-Server=localhost\SQLEXPRESS;Database=FrutariaPWebF8;Trusted_Connection=True;MultipleActiveResultSets=true;TrustServerCertificate=True
+Server=(localdb)\mssqllocaldb;Database=FrutariaPWebF8;Trusted_Connection=True;MultipleActiveResultSets=true;TrustServerCertificate=True
 ```
 
-Mudem a `DefaultConnection` em **dois** ficheiros, com **exatamente o mesmo valor** (a Gestão de Loja e a API usam a mesma base de dados):
+Com o LocalDB não é preciso mudar nada. Se usarem outro servidor (por exemplo SQL Server Express, como no Mac onde o projeto foi feito), mudem a `DefaultConnection` em **dois** ficheiros, com **exatamente o mesmo valor** (a Gestão de Loja e a API usam a mesma base de dados):
 
 - `GestaoLoja/GestaoLoja/appsettings.json`
 - `RESTfulAPI/RESTfulAPI/appsettings.json`
 
-Com o LocalDB do Visual Studio, por exemplo:
+Com SQL Server Express, por exemplo:
 
 ```json
-"DefaultConnection": "Server=(localdb)\\MSSQLLocalDB;Database=FrutariaPWebF8;Trusted_Connection=True;MultipleActiveResultSets=true;TrustServerCertificate=True"
+"DefaultConnection": "Server=localhost\\SQLEXPRESS;Database=FrutariaPWebF8;Trusted_Connection=True;MultipleActiveResultSets=true;TrustServerCertificate=True"
 ```
 
 - No JSON, cada `\` escreve-se `\\`.
